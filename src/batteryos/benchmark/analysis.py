@@ -1,6 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timezone
+import math
 from statistics import fmean
 from typing import Any
+
+from batteryos.benchmark.validation import validate_run
 
 
 METRIC_NAMES = (
@@ -129,6 +132,172 @@ def _provenance_pair(initial: Any, final: Any, field: str) -> str:
     return "unknown"
 
 
+def _sampling_entries(run: Any) -> list[Any]:
+    if not isinstance(run, dict):
+        return []
+    raw_samples = run.get("telemetry_samples")
+    if isinstance(raw_samples, list):
+        return raw_samples
+    if raw_samples is None:
+        return []
+    return [raw_samples]
+
+
+def _sampling_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    if "T" not in value and "t" not in value and " " not in value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError, TypeError):
+        return None
+
+
+def _sampling_expected_interval(run: Any) -> float | None:
+    if not isinstance(run, dict):
+        return None
+    configuration = run.get("configuration")
+    if not isinstance(configuration, dict):
+        return None
+    value = configuration.get("telemetry_interval_seconds")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        interval = float(value)
+    except (OverflowError, ValueError, TypeError):
+        return None
+    if not math.isfinite(interval) or interval <= 0:
+        return None
+    return interval
+
+
+def analyze_sampling(run: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate timestamp cadence quality without changing battery estimates."""
+    entries = _sampling_entries(run)
+    parsed_timestamps: list[datetime] = []
+    invalid_timestamp_count = 0
+    for sample in entries:
+        timestamp = _sampling_timestamp(sample.get("timestamp")) if isinstance(sample, dict) else None
+        if timestamp is None:
+            invalid_timestamp_count += 1
+        else:
+            parsed_timestamps.append(timestamp)
+
+    duplicate_timestamp_count = 0
+    out_of_order_timestamp_count = 0
+    positive_intervals: list[float] = []
+    seen_timestamps: set[datetime] = set()
+    previous_timestamp: datetime | None = None
+    for timestamp in parsed_timestamps:
+        if timestamp in seen_timestamps:
+            duplicate_timestamp_count += 1
+        if previous_timestamp is not None:
+            if timestamp < previous_timestamp:
+                out_of_order_timestamp_count += 1
+            elif timestamp > previous_timestamp:
+                positive_intervals.append((timestamp - previous_timestamp).total_seconds())
+        seen_timestamps.add(timestamp)
+        previous_timestamp = timestamp
+
+    expected_interval = _sampling_expected_interval(run)
+    actual_interval_summary = {
+        "mean": round(fmean(positive_intervals), 3) if positive_intervals else None,
+        "minimum": round(min(positive_intervals), 3) if positive_intervals else None,
+        "maximum": round(max(positive_intervals), 3) if positive_intervals else None,
+    }
+    jitter_deviations: list[float] = []
+    if expected_interval is not None and positive_intervals:
+        jitter_deviations = [abs(interval - expected_interval) for interval in positive_intervals]
+    jitter_summary = {
+        "mean": round(fmean(jitter_deviations), 3) if jitter_deviations else None,
+        "maximum": round(max(jitter_deviations), 3) if jitter_deviations else None,
+    }
+
+    missing_sample_count: int | None = None
+    significant_gap_count: int | None = None
+    if expected_interval is not None and positive_intervals:
+        missing_per_interval = []
+        for interval in positive_intervals:
+            expected_steps = max(1, round(interval / expected_interval))
+            missing_per_interval.append(max(0, expected_steps - 1))
+        missing_sample_count = sum(missing_per_interval)
+        significant_gap_count = sum(missing > 0 for missing in missing_per_interval)
+
+    insufficient_reasons: list[str] = []
+    if len(parsed_timestamps) < 2:
+        insufficient_reasons.append("fewer than two usable timestamps")
+    if invalid_timestamp_count:
+        insufficient_reasons.append("one or more samples have invalid timestamps")
+    if duplicate_timestamp_count:
+        insufficient_reasons.append("duplicate timestamps are present")
+    if out_of_order_timestamp_count:
+        insufficient_reasons.append("timestamps are out of order")
+    if expected_interval is None:
+        insufficient_reasons.append("expected sampling interval is unknown")
+    if significant_gap_count is not None and significant_gap_count > 0:
+        insufficient_reasons.append("one or more significant sampling gaps are present")
+
+    sufficient = not insufficient_reasons
+    reason = (
+        "sampling cadence is sufficient for basic sampling-quality analysis"
+        if sufficient
+        else "; ".join(insufficient_reasons)
+    )
+    return {
+        "observed_sample_count": len(entries),
+        "usable_sample_count": len(parsed_timestamps),
+        "invalid_timestamp_count": invalid_timestamp_count,
+        "duplicate_timestamp_count": duplicate_timestamp_count,
+        "out_of_order_timestamp_count": out_of_order_timestamp_count,
+        "expected_interval_seconds": expected_interval,
+        "actual_interval_seconds": actual_interval_summary,
+        "jitter_seconds": jitter_summary,
+        "missing_sample_count": missing_sample_count,
+        "significant_gap_count": significant_gap_count,
+        "sufficient_for_meaningful_analysis": sufficient,
+        "reason": reason,
+    }
+
+
+def assess_run_quality(run: dict[str, Any]) -> dict[str, Any]:
+    """Combine structural and sampling quality without claiming battery-life performance."""
+    validation = validate_run(run)
+    sampling = analyze_sampling(run)
+    structural_valid = validation["valid"]
+    sampling_sufficient = sampling["sufficient_for_meaningful_analysis"]
+    warning_count = validation["summary"]["warning_count"]
+
+    reasons = [
+        f"{issue['severity']}: {issue['path']} [{issue['code']}]: {issue['message']}"
+        for issue in validation["issues"]
+    ]
+    if not sampling_sufficient:
+        reasons.append(f"sampling: {sampling['reason']}")
+
+    if not structural_valid:
+        overall = "invalid"
+    elif not sampling_sufficient:
+        overall = "insufficient"
+    elif warning_count:
+        overall = "acceptable_with_warnings"
+    else:
+        overall = "acceptable"
+    suitable_for_comparison = structural_valid and sampling_sufficient and warning_count == 0
+
+    return {
+        "scope": "measurement_quality_only",
+        "overall": overall,
+        "suitable_for_comparison": suitable_for_comparison,
+        "reasons": reasons,
+        "structural": validation,
+        "sampling": sampling,
+    }
+
+
 def analyze_run(run: dict[str, Any]) -> dict[str, Any]:
     raw_samples = run.get("telemetry_samples")
     if isinstance(raw_samples, list):
@@ -250,6 +419,7 @@ def analyze_run(run: dict[str, Any]) -> dict[str, Any]:
             "sample_count": 2,
         }
 
+    quality = assess_run_quality(run)
     return {
         "schema_version": 1,
         "run_id": run.get("run_id"),
@@ -263,6 +433,8 @@ def analyze_run(run: dict[str, Any]) -> dict[str, Any]:
         "invalid_sample_count": invalid_sample_count,
         "timestamps_monotonic": timestamp_order_errors == 0 if valid_samples else None,
         "timestamp_order_errors": timestamp_order_errors,
+        "sampling_quality": quality["sampling"],
+        "quality": quality,
         "battery_percentage_point_change": percent_change,
         "battery_percentage_change_class": "calculated_from_kernel_reported_percentages" if percent_change is not None else "unavailable",
         "energy_remaining_change_wh": energy_change,

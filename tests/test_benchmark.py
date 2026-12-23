@@ -5,7 +5,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from batteryos.benchmark.analysis import METRIC_NAMES, analyze_run
+from batteryos.benchmark.analysis import (
+    METRIC_NAMES,
+    analyze_run,
+    analyze_sampling,
+    assess_run_quality,
+)
 from batteryos.benchmark.environment import collect_environment
 from batteryos.benchmark.store import BenchmarkStore
 from batteryos.benchmark.workloads import WORKLOADS, describe_workload
@@ -311,6 +316,294 @@ class BenchmarkAnalysisTests(unittest.TestCase):
         self.assertIsNone(report["battery_percentage_point_change"])
         self.assertIsNone(report["average_power"])
         self.assertIsNone(report["missing_data_percentage"])
+
+
+class BenchmarkSamplingQualityTests(unittest.TestCase):
+    @staticmethod
+    def make_run(timestamps: list[str], *, interval: object = 10.0) -> dict:
+        configuration: dict[str, object] = {"telemetry_schema_version": 1}
+        if interval is not None:
+            configuration["telemetry_interval_seconds"] = interval
+        return {
+            "telemetry_samples": [make_sample(timestamp) for timestamp in timestamps],
+            "configuration": configuration,
+        }
+
+    def test_normal_cadence_is_sufficient_and_exposed_in_report(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:10Z",
+                "2026-09-28T12:00:20Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+        report = analyze_run(run)
+
+        self.assertEqual(quality["observed_sample_count"], 3)
+        self.assertEqual(quality["usable_sample_count"], 3)
+        self.assertEqual(quality["expected_interval_seconds"], 10.0)
+        self.assertEqual(
+            quality["actual_interval_seconds"],
+            {"mean": 10.0, "minimum": 10.0, "maximum": 10.0},
+        )
+        self.assertEqual(quality["jitter_seconds"], {"mean": 0.0, "maximum": 0.0})
+        self.assertEqual(quality["missing_sample_count"], 0)
+        self.assertEqual(quality["significant_gap_count"], 0)
+        self.assertTrue(quality["sufficient_for_meaningful_analysis"])
+        self.assertEqual(report["sampling_quality"], quality)
+
+    def test_jitter_is_reported_against_expected_interval(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:09Z",
+                "2026-09-28T12:00:20Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(
+            quality["actual_interval_seconds"],
+            {"mean": 10.0, "minimum": 9.0, "maximum": 11.0},
+        )
+        self.assertEqual(quality["jitter_seconds"], {"mean": 1.0, "maximum": 1.0})
+        self.assertEqual(quality["missing_sample_count"], 0)
+        self.assertTrue(quality["sufficient_for_meaningful_analysis"])
+
+    def test_missing_samples_and_significant_gaps_are_reported(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:10Z",
+                "2026-09-28T12:00:40Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(quality["missing_sample_count"], 2)
+        self.assertEqual(quality["significant_gap_count"], 1)
+        self.assertEqual(
+            quality["actual_interval_seconds"],
+            {"mean": 20.0, "minimum": 10.0, "maximum": 30.0},
+        )
+        self.assertEqual(quality["jitter_seconds"], {"mean": 10.0, "maximum": 20.0})
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("significant sampling gaps", quality["reason"])
+
+
+    def test_duplicate_timestamps_make_sampling_insufficient(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:10Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(quality["duplicate_timestamp_count"], 1)
+        self.assertEqual(quality["out_of_order_timestamp_count"], 0)
+        self.assertEqual(quality["observed_sample_count"], 3)
+        self.assertEqual(quality["usable_sample_count"], 3)
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("duplicate timestamps", quality["reason"])
+
+    def test_out_of_order_timestamps_make_sampling_insufficient(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:10Z",
+                "2026-09-28T12:00:09Z",
+                "2026-09-28T12:00:19Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(quality["duplicate_timestamp_count"], 0)
+        self.assertEqual(quality["out_of_order_timestamp_count"], 1)
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("timestamps are out of order", quality["reason"])
+
+    def test_single_sample_is_insufficient_for_interval_analysis(self) -> None:
+        run = self.make_run(["2026-09-28T12:00:00Z"])
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(quality["observed_sample_count"], 1)
+        self.assertEqual(quality["usable_sample_count"], 1)
+        self.assertEqual(
+            quality["actual_interval_seconds"],
+            {"mean": None, "minimum": None, "maximum": None},
+        )
+        self.assertEqual(quality["jitter_seconds"], {"mean": None, "maximum": None})
+        self.assertIsNone(quality["missing_sample_count"])
+        self.assertIsNone(quality["significant_gap_count"])
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("fewer than two usable timestamps", quality["reason"])
+
+    def test_unknown_expected_interval_is_not_invented(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "2026-09-28T12:00:10Z",
+                "2026-09-28T12:00:20Z",
+            ],
+            interval=None,
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertIsNone(quality["expected_interval_seconds"])
+        self.assertEqual(
+            quality["actual_interval_seconds"],
+            {"mean": 10.0, "minimum": 10.0, "maximum": 10.0},
+        )
+        self.assertEqual(quality["jitter_seconds"], {"mean": None, "maximum": None})
+        self.assertIsNone(quality["missing_sample_count"])
+        self.assertIsNone(quality["significant_gap_count"])
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("expected sampling interval is unknown", quality["reason"])
+
+    def test_invalid_timestamps_are_counted_and_make_sampling_insufficient(self) -> None:
+        run = self.make_run(
+            [
+                "2026-09-28T12:00:00Z",
+                "not-a-timestamp",
+                "2026-09-28T12:00:10Z",
+            ]
+        )
+
+        quality = analyze_sampling(run)
+
+        self.assertEqual(quality["observed_sample_count"], 3)
+        self.assertEqual(quality["usable_sample_count"], 2)
+        self.assertEqual(quality["invalid_timestamp_count"], 1)
+        self.assertFalse(quality["sufficient_for_meaningful_analysis"])
+        self.assertIn("invalid timestamps", quality["reason"])
+
+
+class BenchmarkCombinedQualityTests(unittest.TestCase):
+    @staticmethod
+    def make_valid_run(samples: list[dict] | None = None, *, interval: float = 10.0) -> dict:
+        if samples is None:
+            samples = [
+                make_sample("2026-09-28T12:00:00Z"),
+                make_sample("2026-09-28T12:00:10Z"),
+                make_sample("2026-09-28T12:00:20Z"),
+            ]
+        start_timestamp = samples[0]["timestamp"]
+        end_timestamp = samples[-1]["timestamp"]
+        return {
+            "schema_version": 1,
+            "run_id": "11111111-1111-4111-8111-111111111111",
+            "state": "completed",
+            "start_timestamp": start_timestamp,
+            "end_timestamp": end_timestamp,
+            "test_name": "combined-quality-fixture",
+            "description": "combined quality fixture",
+            "workload": {
+                "name": "idle",
+                "description": "combined quality workload",
+                "execution": "observe_only",
+                "start_timestamp": start_timestamp,
+                "end_timestamp": end_timestamp,
+            },
+            "initial_battery_state": samples[0]["battery"],
+            "final_battery_state": samples[-1]["battery"],
+            "telemetry_samples": samples,
+            "configuration": {
+                "telemetry_schema_version": 1,
+                "telemetry_interval_seconds": interval,
+            },
+            "environment": {
+                "os_name": "Linux",
+                "os_release": "test",
+                "kernel_version": "test",
+                "architecture": "x86_64",
+                "cpu_model": "Test CPU",
+                "memory_total_bytes": 1024,
+                "battery_design_energy_wh_at_start": 37.8,
+                "battery_full_energy_wh_at_start": 24.0,
+                "screen_brightness_percent_at_start": 50,
+                "ac_connected_at_start": False,
+                "network_state_at_start": True,
+                "batteryos_version": "0.1.0",
+            },
+            "data_errors": [],
+        }
+
+    def test_valid_run_is_acceptable_and_suitable_for_comparison(self) -> None:
+        run = self.make_valid_run()
+
+        quality = assess_run_quality(run)
+        report = analyze_run(run)
+
+        self.assertEqual(quality["scope"], "measurement_quality_only")
+        self.assertEqual(quality["overall"], "acceptable")
+        self.assertTrue(quality["suitable_for_comparison"])
+        self.assertEqual(quality["reasons"], [])
+        self.assertTrue(quality["structural"]["valid"])
+        self.assertTrue(quality["sampling"]["sufficient_for_meaningful_analysis"])
+        self.assertEqual(report["quality"], quality)
+        self.assertEqual(report["sampling_quality"], quality["sampling"])
+
+    def test_structurally_invalid_run_is_reported_without_losing_sampling_quality(self) -> None:
+        run = self.make_valid_run()
+        run["telemetry_samples"][0]["battery"]["battery_level"] = 101
+
+        quality = assess_run_quality(run)
+
+        self.assertEqual(quality["overall"], "invalid")
+        self.assertFalse(quality["suitable_for_comparison"])
+        self.assertFalse(quality["structural"]["valid"])
+        self.assertTrue(quality["sampling"]["sufficient_for_meaningful_analysis"])
+        self.assertTrue(any("measurement.out_of_range" in reason for reason in quality["reasons"]))
+
+    def test_incomplete_run_is_acceptable_only_with_warnings(self) -> None:
+        run = self.make_valid_run()
+        run.pop("environment")
+
+        quality = assess_run_quality(run)
+
+        self.assertEqual(quality["overall"], "acceptable_with_warnings")
+        self.assertFalse(quality["suitable_for_comparison"])
+        self.assertTrue(quality["structural"]["valid"])
+        self.assertTrue(quality["sampling"]["sufficient_for_meaningful_analysis"])
+        self.assertTrue(any("environment.missing" in reason for reason in quality["reasons"]))
+
+    def test_insufficient_sampling_quality_is_distinct_from_structural_validity(self) -> None:
+        samples = [
+            make_sample("2026-09-28T12:00:00Z"),
+            make_sample("2026-09-28T12:00:10Z"),
+            make_sample("2026-09-28T12:00:40Z"),
+        ]
+        run = self.make_valid_run(samples)
+
+        quality = assess_run_quality(run)
+
+        self.assertEqual(quality["overall"], "insufficient")
+        self.assertFalse(quality["suitable_for_comparison"])
+        self.assertTrue(quality["structural"]["valid"])
+        self.assertFalse(quality["sampling"]["sufficient_for_meaningful_analysis"])
+        self.assertTrue(any("significant sampling gaps" in reason for reason in quality["reasons"]))
+
+    def test_malformed_sample_is_reported_and_not_discarded(self) -> None:
+        run = self.make_valid_run()
+        run["telemetry_samples"].append("corrupt")
+
+        quality = assess_run_quality(run)
+
+        self.assertEqual(quality["overall"], "invalid")
+        self.assertFalse(quality["suitable_for_comparison"])
+        self.assertEqual(quality["structural"]["summary"]["sample_count"], 4)
+        self.assertEqual(quality["structural"]["summary"]["malformed_sample_count"], 1)
+        self.assertEqual(len(run["telemetry_samples"]), 4)
+        self.assertEqual(run["telemetry_samples"][-1], "corrupt")
 
 
 class BenchmarkCliTests(unittest.TestCase):
