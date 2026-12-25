@@ -17,13 +17,18 @@ batteryctl = "batteryos.cli.batteryctl:main"
 package-dir = {"" = ".", batteryos = "src/batteryos"}
 packages = [
   "batteryos",
+  "batteryos.baseline",
   "batteryos.benchmark",
   "batteryos.cli",
   "batteryos.daemon",
   "batteryos.hardware",
+  "batteryos.intelligence",
   "batteryos.logging",
+  "batteryos.policy",
   "batteryos.simulation",
   "batteryos.telemetry",
+  "batteryos.telemetry.linux_acquisition",
+  "batteryos.telemetry.linux_validation",
   "apps",
   "boot",
   "commands",

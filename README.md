@@ -141,6 +141,26 @@ Reports include battery percentage-point and energy changes, measured elapsed ti
 
 For reproducibility, manually record/control workload, brightness, network state, AC/battery state, background applications, and measurement duration. The run captures available state at start, but does not lock those conditions during a run.
 
+## Battery Policy Engine (Phase 6)
+
+`batteryos.policy` is an advisory policy evaluation layer over Phase 5 intelligence reports: built-in Battery Saver, Balanced, and Performance profiles, configurable triggers with activation/deactivation hysteresis, minimum recommendation persistence, documented conflict resolution, explicit rejected actions, and deterministic JSON-serializable reports. It only recommends behaviour; `execution_performed` is always `False` and no system setting, device, subprocess, or power action is used. See [docs/battery-policy-engine.md](docs/battery-policy-engine.md).
+
+## Battery Intelligence Engine (Phase 5)
+
+`batteryos.intelligence` is a read-only advisory analysis layer over Phase 1–4 outputs: deterministic performance assessment, telemetry-derived condition indicators, runtime estimation with explicit assumptions and confidence, configurable threshold-based anomaly detection, traceable structured insights, and JSON-serializable reports. It never accesses devices, writes files, executes commands, or changes power settings, and makes no production-readiness, hardware-compatibility, or battery-life claims. See [docs/battery-intelligence-engine.md](docs/battery-intelligence-engine.md).
+
+## Linux Read-Only Telemetry Acquisition (Phase 4)
+
+`batteryos.telemetry.linux_acquisition` is a read-only backend behind the Phase 2 acquisition protocol: explicit source configuration, reused USB-only eligibility, bounded attribute reads with strict path containment, declared unit conversions with preserved metadata, and honest provenance. It never enumerates devices, writes, or changes power settings, and live host paths (`/sys`, `/proc`, `/dev`, `/run`) are blocked by default without an approved session policy. No hardware compatibility is claimed. See [docs/linux-telemetry-acquisition.md](docs/linux-telemetry-acquisition.md).
+
+## Controlled Battery Baseline Engine (Phase 3)
+
+`batteryos.baseline` compiles validated benchmark run manifests into deterministic baseline datasets: explicit measurement conditions, configurable eligibility rules, descriptive between-run statistics kept separate from within-run sample dispersion, compatible/inconclusive comparisons against an eligible reference baseline, and deterministic reports. It is software-only, uses synthetic fixtures, never reads hardware or changes power settings, and makes no real-world battery-life claim. See [docs/controlled-battery-baseline-engine.md](docs/controlled-battery-baseline-engine.md).
+
+## Linux Telemetry Validation Layer (Phase 2)
+
+`batteryos.telemetry.linux_validation` is a fixture-only preparation layer for future Linux/USB telemetry validation: device eligibility, read-only acquisition interface checks, parsing with explicit valid/unavailable/invalid states, deterministic validation, and benchmark-compatible normalization. It never enumerates USB devices, reads sysfs or `/dev`, executes commands, or changes power settings, and no hardware compatibility or battery-life claim is made. See [docs/linux-telemetry-validation.md](docs/linux-telemetry-validation.md).
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
