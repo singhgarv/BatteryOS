@@ -1,0 +1,122 @@
+"""Advisory Battery Intelligence Engine (Phase 5).
+
+Deterministic, explainable analysis of validated benchmark telemetry, baseline
+comparisons, condition indicators, runtime estimation, and anomaly detection.
+This package is read-only analysis only: it has no device access, filesystem
+writes, network access, subprocess execution, or power-management capability.
+"""
+
+from batteryos.intelligence.anomalies import detect_anomalies
+from batteryos.intelligence.assessment import assess_run, classify_evidence_quality
+from batteryos.intelligence.condition import (
+    NON_DIAGNOSIS_LIMITATION,
+    assess_condition,
+    extract_battery_states,
+)
+from batteryos.intelligence.insights import build_insights
+from batteryos.intelligence.models import (
+    CATEGORIES,
+    CATEGORY_BASELINE,
+    CATEGORY_CONDITION,
+    CATEGORY_DATA_QUALITY,
+    CATEGORY_PERFORMANCE,
+    CATEGORY_PROVENANCE,
+    CATEGORY_RUNTIME,
+    CONFIDENCE_HIGH,
+    CONFIDENCE_INSUFFICIENT,
+    CONFIDENCE_LEVELS,
+    CONFIDENCE_LOW,
+    CONFIDENCE_MEDIUM,
+    CRITICAL,
+    INFO,
+    OVERALL_ATTENTION,
+    OVERALL_INCONCLUSIVE,
+    OVERALL_INVALID,
+    OVERALL_NORMAL,
+    PROVENANCE_ESTIMATE,
+    PROVENANCE_KERNEL,
+    PROVENANCE_MIXED,
+    PROVENANCE_SYNTHETIC,
+    PROVENANCE_UNAVAILABLE,
+    PROVENANCE_UNKNOWN,
+    RUNTIME_ESTIMATED,
+    RUNTIME_IMPLAUSIBLE,
+    RUNTIME_INSUFFICIENT,
+    RUNTIME_NOT_APPLICABLE,
+    SCHEMA_VERSION,
+    SCOPE,
+    SEVERITIES,
+    WARNING,
+    BatteryAnomaly,
+    BatteryInsight,
+    BatteryIntelligenceReport,
+    BatteryPerformanceAssessment,
+    ConditionAssessment,
+    EvidenceReference,
+    RuntimeEstimate,
+)
+from batteryos.intelligence.report import (
+    BASE_REPORT_LIMITATIONS,
+    analyze_battery_run,
+    build_intelligence_report,
+)
+from batteryos.intelligence.runtime import estimate_runtime
+from batteryos.intelligence.thresholds import (
+    THRESHOLD_RATIONALE,
+    IntelligenceThresholds,
+)
+
+__all__ = [
+    "BASE_REPORT_LIMITATIONS",
+    "CATEGORIES",
+    "CATEGORY_BASELINE",
+    "CATEGORY_CONDITION",
+    "CATEGORY_DATA_QUALITY",
+    "CATEGORY_PERFORMANCE",
+    "CATEGORY_PROVENANCE",
+    "CATEGORY_RUNTIME",
+    "CONFIDENCE_HIGH",
+    "CONFIDENCE_INSUFFICIENT",
+    "CONFIDENCE_LEVELS",
+    "CONFIDENCE_LOW",
+    "CONFIDENCE_MEDIUM",
+    "CRITICAL",
+    "INFO",
+    "NON_DIAGNOSIS_LIMITATION",
+    "OVERALL_ATTENTION",
+    "OVERALL_INCONCLUSIVE",
+    "OVERALL_INVALID",
+    "OVERALL_NORMAL",
+    "PROVENANCE_ESTIMATE",
+    "PROVENANCE_KERNEL",
+    "PROVENANCE_MIXED",
+    "PROVENANCE_SYNTHETIC",
+    "PROVENANCE_UNAVAILABLE",
+    "PROVENANCE_UNKNOWN",
+    "RUNTIME_ESTIMATED",
+    "RUNTIME_IMPLAUSIBLE",
+    "RUNTIME_INSUFFICIENT",
+    "RUNTIME_NOT_APPLICABLE",
+    "SCHEMA_VERSION",
+    "SCOPE",
+    "SEVERITIES",
+    "THRESHOLD_RATIONALE",
+    "WARNING",
+    "BatteryAnomaly",
+    "BatteryInsight",
+    "BatteryIntelligenceReport",
+    "BatteryPerformanceAssessment",
+    "ConditionAssessment",
+    "EvidenceReference",
+    "IntelligenceThresholds",
+    "RuntimeEstimate",
+    "analyze_battery_run",
+    "assess_condition",
+    "assess_run",
+    "build_insights",
+    "build_intelligence_report",
+    "classify_evidence_quality",
+    "detect_anomalies",
+    "estimate_runtime",
+    "extract_battery_states",
+]
