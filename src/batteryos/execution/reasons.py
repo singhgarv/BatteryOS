@@ -5,6 +5,8 @@ proposal/simulation semantics and never authorize OS, device, host, hardware,
 service, kernel, power-management or system-control operations.
 """
 
+from collections.abc import Iterable
+
 EXECUTION_ARCHITECTURE_SCOPE = "r4_0_controlled_execution_architecture_only"
 REAL_EXECUTION_AVAILABLE = False
 SIMULATION_ONLY = True

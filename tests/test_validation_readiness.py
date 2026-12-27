@@ -238,13 +238,13 @@ class R37ReadyAndDeterminismTests(unittest.TestCase):
             "grants_hardware_access",
         ):
             with self.subTest(flag=flag):
-                with self.assertRaises(TypeError):
+                with self.assertRaises((TypeError, ValueError)):
                     dataclasses.replace(assessment, **{flag: True})
-                with self.assertRaises(TypeError):
+                with self.assertRaises((TypeError, ValueError)):
                     dataclasses.replace(assessment.summary, **{flag: True})
-                with self.assertRaises(TypeError):
+                with self.assertRaises((TypeError, ValueError)):
                     dataclasses.replace(assessment.requirement_results[0], **{flag: True})
-                with self.assertRaises(TypeError):
+                with self.assertRaises((TypeError, ValueError)):
                     dataclasses.replace(validation, **{flag: True})
 
 

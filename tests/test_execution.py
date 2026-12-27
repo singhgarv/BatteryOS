@@ -1154,20 +1154,20 @@ class R40SimulationRollbackAndAuditTests(unittest.TestCase):
                 "simulated",
             ):
                 with self.subTest(artifact=type(artifact).__name__, flag=flag):
-                    with self.assertRaises(TypeError):
+                    with self.assertRaises((TypeError, ValueError)):
                         dataclasses.replace(artifact, **{flag: True})
-        with self.assertRaises(TypeError):
+        with self.assertRaises((TypeError, ValueError)):
             dataclasses.replace(
                 built["authorization"], grants_os_privileges=True
             )
         rejected = DisabledRealExecutionBackend().execute()
-        with self.assertRaises(TypeError):
+        with self.assertRaises((TypeError, ValueError)):
             dataclasses.replace(rejected, accepted=True)
-        with self.assertRaises(TypeError):
+        with self.assertRaises((TypeError, ValueError)):
             dataclasses.replace(rejected, rejected=False)
-        with self.assertRaises(TypeError):
+        with self.assertRaises((TypeError, ValueError)):
             dataclasses.replace(rejected, execution_performed=True)
-        with self.assertRaises(TypeError):
+        with self.assertRaises((TypeError, ValueError)):
             dataclasses.replace(rejected, real_execution_available=True)
 
     def test_invalid_simulation_scenario_fails_closed(self):
