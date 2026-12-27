@@ -28,6 +28,7 @@ packages = [
   "batteryos.benchmark",
   "batteryos.cli",
   "batteryos.daemon",
+  "batteryos.execution",
   "batteryos.hardware",
   "batteryos.integration",
   "batteryos.intelligence",

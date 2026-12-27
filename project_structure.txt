@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R3.7. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -10,6 +10,7 @@
 # R3.5 adds synthetic evidence collection, SHA-256 integrity digests and integrity-only attestation validation; no real crypto keys, hardware-backed attestation or trusted-origin claims are implemented.
 # R3.6 adds the offline R3 reporting/integration bridge over R3.4 session and R3.5 evidence results; no real acquisition, filesystem, host, hardware or execution access is implemented.
 # R3.7 adds the offline validation-readiness and safety-gate package over R3.1-R3.6 synthetic artifacts; no real acquisition, filesystem, host, hardware, authenticity or execution access is implemented, and R4.0 is not started.
+# R4.0 adds the offline architecture-only, simulation-only controlled-execution package; its real execution backend is unavailable/disabled with no enable switch, and no live execution, host, filesystem acquisition, USB, hardware or power-control action exists.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -122,6 +123,25 @@ GBat/
 │       ├── daemon/
 │       │   ├── __init__.py
 │       │   └── service.py
+│       ├── execution/                    # R4.0 architecture/simulation-only controlled execution
+│       │   ├── __init__.py
+│       │   ├── audit.py
+│       │   ├── authorization.py
+│       │   ├── builders.py
+│       │   ├── canonical.py
+│       │   ├── disabled_executor.py
+│       │   ├── evaluator.py
+│       │   ├── limits.py
+│       │   ├── models.py
+│       │   ├── preconditions.py
+│       │   ├── reasons.py
+│       │   ├── registry.py
+│       │   ├── rollback.py
+│       │   ├── serialization.py
+│       │   ├── simulation.py
+│       │   ├── state_machine.py
+│       │   ├── traceability.py
+│       │   └── validation.py
 │       ├── hardware/
 │       │   ├── __init__.py
 │       │   └── profile.py                # read-only powerprofilesctl get probe
@@ -164,7 +184,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 36 unittest files, 595 tests total (1 skipped on Windows)
+├── tests/                                # 37 unittest files, 608 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -186,6 +206,7 @@ GBat/
 │   ├── test_attestation_evidence.py      # R3.5 synthetic evidence/integrity/attestation threat tests
 │   ├── test_r3_reporting_integration.py  # R3.6 R3 reporting/integration bridge tests
 │   ├── test_validation_readiness.py      # R3.7 readiness/safety-gate integration/adversarial tests
+│   ├── test_execution.py                 # R4.0 controlled-execution architecture/simulation/boundary tests
 │   ├── test_apps.py
 │   ├── test_battery_sensor.py
 │   ├── test_batteryos_telemetry.py
@@ -224,6 +245,7 @@ GBat/
 │   ├── r3-attestation-evidence.md        # R3.5 synthetic evidence integrity and integrity-only attestation
 │   ├── r3-reporting-integration.md       # R3.6 offline R3 reporting and integration bridge
 │   ├── r3-validation-readiness.md        # R3.7 offline validation readiness and safety gates
+│   ├── r4-controlled-execution-architecture.md # R4.0 architecture-only simulation-only controlled execution
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
 │   └── mx-linux-v0.3-validation.md
