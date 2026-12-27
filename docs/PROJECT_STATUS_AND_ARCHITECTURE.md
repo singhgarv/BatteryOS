@@ -35,6 +35,7 @@
 26. [R2.6 integration boundary hardening addendum](#26-r26-integration-boundary-hardening-addendum)
 27. [R2.7 final architecture audit and closure addendum](#27-r27-final-architecture-audit-and-closure-addendum)
 28. [R3.0 live acquisition readiness and safety architecture addendum](#28-r30-live-acquisition-readiness-and-safety-architecture-addendum)
+29. [R3.1 acquisition schema, session, and identity contract addendum](#29-r31-acquisition-schema-session-and-identity-contract-addendum)
 
 ---
 
@@ -1224,3 +1225,33 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - Existing full unittest suite: **521 tests, OK (1 skipped)**, genuine Python process exit **0**.
 - `git diff --check`: exit **0**; static audit: no acquisition/live-host/hardware/control code or R2 source changes; staged secret/credential audit: **0 findings**.
 - No stage D/E or live/hardware test was performed. R3.0 stops here; no R3.1 implementation was started.
+
+---
+
+## 29. R3.1 Acquisition Schema, Session, and Identity Contract Addendum
+
+> This append-only entry records the R3.1 pure software-contract milestone. Sections 1–28 remain historical and were not rewritten; no live acquisition, host access, or hardware access is implemented.
+
+### 29.1 Implemented contract boundary
+
+- Added package `src/batteryos/acquisition_contract/` with `models.py`, `validation.py`, `serialization.py`, and `__init__.py`, and added the package to `pyproject.toml`. It defines immutable, versioned acquisition identity/session/measurement/freshness models and strict validation/serialization only; no filesystem, device, hardware, network, subprocess, or acquisition executor exists.
+- Identity contracts: `AcquisitionSessionIdentity`, `AcquisitionDeviceIdentity`, and `AcquisitionSourceIdentity` with bounded opaque identifiers, declared source↔device references, roles/statuses/provenance, lexical source-root metadata validation, and explicit non-trust semantics.
+- Measurement contract: `AcquisitionMeasurement` with metric/value/unit/timestamp/source/device/status/provenance/metadata/issues; explicit `valid`, `missing`, `unavailable`, `invalid`, `malformed`, and `partial` states; finite numeric/value/overflow checks; known-unit and timezone-aware timestamp checks; no zero-filling or coercion; missing/unavailable/invalid records never promoted to valid.
+- Session contract: `AcquisitionSession` with exact schema version `1`, kind `batteryos_acquisition_session`, capture origin/timing/interval, bounded device/source/measurement collections, `AcquisitionFreshness`, structured issues, duplicate/reference consistency checks, max 64 devices/64 sources/10,000 measurements, and deterministic ordering/preservation.
+- Validation/serialization: strict keys, unknown/missing/non-string field rejection, R2 metadata bounds/reuse (depth/nodes/string/key/finite/integer/JSON-native), R2 external-claim scanning, immutable nested metadata via `batteryos.immutability`, defensive exports, deterministic strict JSON (`allow_nan=False`, sorted keys, trailing newline), strict JSON parsing with malformed/non-finite/deep-nesting rejection, and structured `AcquisitionContractValidationResult`.
+- Trust boundary: no constructor or JSON input can set trusted host observation, hardware observation, or hardware validation; session/result safety flags are fixed; `host_observed` provenance and forged host/attestation/validation metadata claims are rejected; caller identity/session strings remain opaque labels. R2 trust assignment boundaries remain authoritative.
+- Added `tests/test_acquisition_contract.py` (15 focused tests) covering valid construction/round trips, identifiers, units/timestamps, non-finite/overflow/no-coercion, missing/unavailable/invalid/malformed/partial states, multiple devices/sources, conflicts/duplicates, schema/fields, malformed JSON, metadata bounds/cycles, nested immutability, freshness, trust invariants, and aliases.
+- Added `docs/r3-acquisition-contract.md`; updated README and `project_structure.txt` with current test/status/structure facts without rewriting historical milestones.
+
+### 29.2 Deferred functionality and limitations
+
+- R3.1 is pure contract/schema code only: no discovery, policy/allowlist enforcement, secure filesystem reader, simulated/live acquisition execution, daemon, attestation, hardware validation, R2.4/R1 live bridge, transport support expansion, execution, or control. R3.2+ remains unimplemented.
+- Identity strings and valid schema never prove physical device identity or trusted host origin; in-process immutability and schema validation are not cryptographic integrity. Live acquisition requires the separate R3.0 approval gates, attestation design, isolated/simulated testing, and explicit hardware authorization.
+
+### 29.3 Verification
+
+- Focused R3.1 tests (`test_acquisition_contract`): **15 tests, OK**, exit **0**.
+- Relevant R2/R3 regression tests (`test_capture_bundle`, `test_canonical_evaluation`, `test_provenance_trust_boundary`, `test_trust_aware_analysis`, `test_reporting`, `test_integration_boundary_hardening`, `test_r2_architecture_closure`): **132 tests, OK**, exit **0**.
+- Phase 2/4 regressions (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**.
+- Full unittest suite: **536 tests, OK (1 skipped)**, genuine Python process exit **0**.
+- `py_compile`, `git diff --check`, static safety/acquisition-boundary audits, documentation consistency checks, and staged secret audit: exit **0** / **0 findings**. No R2 source behavior, existing test, Phase 2 USB gate, dependency, live host, hardware, or control changes; R3.1 stops here.

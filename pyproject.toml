@@ -19,6 +19,7 @@ battery-capture = "batteryos.cli.capture_cli:main"
 package-dir = {"" = ".", batteryos = "src/batteryos"}
 packages = [
   "batteryos",
+  "batteryos.acquisition_contract",
   "batteryos.baseline",
   "batteryos.benchmark",
   "batteryos.cli",
