@@ -34,6 +34,7 @@
 25. [R2.5 transport-neutral canonical telemetry evaluation addendum](#25-r25-transport-neutral-canonical-telemetry-evaluation-addendum)
 26. [R2.6 integration boundary hardening addendum](#26-r26-integration-boundary-hardening-addendum)
 27. [R2.7 final architecture audit and closure addendum](#27-r27-final-architecture-audit-and-closure-addendum)
+28. [R3.0 live acquisition readiness and safety architecture addendum](#28-r30-live-acquisition-readiness-and-safety-architecture-addendum)
 
 ---
 
@@ -1195,3 +1196,31 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - Full unittest suite: **521 tests, OK (1 skipped)**, genuine Python process exit **0**.
 - `py_compile` on changed Python files: exit **0**; `git diff --check`: exit **0**; staged secret audit: **0 findings**.
 - Static audits: no forbidden live-host/control/subprocess/network imports or calls in R2 integration/reporting/CLI paths; no legacy `analyze_report` fallback in bridge; canonical evaluator contains no Phase 2 USB-gate calls; pipeline uses trust-aware wrappers; documentation/project-structure consistency tests pass. No Phase 1–6 source changes; no dependencies; no hardware validation or execution claim.
+
+---
+
+## 28. R3.0 Live Acquisition Readiness and Safety Architecture Addendum
+
+> This append-only entry records R3.0 as design and documentation only. Sections 1–27 remain historical and were not rewritten; no live acquisition or hardware access is implemented or authorized.
+
+### 28.1 Architecture and readiness design
+
+- Added `docs/r3-acquisition-readiness.md` defining a proposed future Linux acquisition architecture built on R2.1 validation/capture models, R2.3/R2.4 trust-aware boundaries, R2.5 canonical evaluation, and R2.7 closure. The design distinguishes existing fixture-only capabilities, proposed capabilities, future implementation requirements, and explicit user-approval requirements.
+- Covered discovery, explicit device/source identification and selection, read-only acquisition, allowlisted telemetry interfaces, field/unit normalization, sampling/freshness, missing/unavailable/malformed/partial states, source/measurement provenance, capture sessions/source identity, trust-aware reporting through R2.4, structured error handling/safe degradation, and multiple battery/multiple telemetry sources.
+- Defined a layered allowlist/policy enforcement model and a detailed threat model covering incorrect identification, unexpected paths, symlink/traversal, TOCTOU races, malformed kernel data, stale readings, conflicting sources, device removal, permission failures, unexpected interfaces, forged provenance, and compromised/untrusted host data. Lexical path validation is explicitly not claimed to provide filesystem security.
+- Preserved the R2 trust boundary: no trusted host observation may be claimed until a separately reviewed attestation design exists; fixture JSON/caller metadata/public booleans cannot mint trusted origin; all future outputs retain read-only/advisory/no-execution/no-hardware-validation invariants.
+- Defined staged testing A–E (pure unit, synthetic fixtures, simulated filesystem, isolated integration, explicitly approved future USB-only hardware), with prohibitions/isolation/approvals/acceptance criteria. Stages D and E were not performed.
+- Proposed bounded future milestones R3.1–R3.7 with objectives, scopes, dependencies, safety restrictions, tests, and completion criteria. None authorizes live acquisition or hardware access automatically; R3.7 is explicitly gated and future-only.
+
+### 28.2 Closure decision, safety, and limitations
+
+- **R3.0 scope:** documentation and architecture readiness only. No implementation code, acquisition/hardware code, dependency, Phase 1–6 source, Phase 2 USB gate, existing test, or R2 fixture behavior was changed. No live Linux host, USB, hardware, `/sys`, `/proc`, `/dev`, `/run`, mount/SSD, subprocess, network, privilege, or power-control access occurred.
+- **R2 status:** R2 remains closed and unchanged; R3.0 builds additively on its documented fixture-only boundaries.
+- **Remaining risks:** host/kernel compromise, driver/filesystem edge cases, TOCTOU/platform primitive limitations, stale/deceptive data, clock manipulation, policy misconfiguration, and missing attestation/redaction/hardware validation remain unresolved; future milestones require Gate A–E review and explicit approvals.
+
+### 28.3 Verification
+
+- Documentation consistency checks: closure/status/README/project-structure references and required R3 safety statements verified, exit **0**.
+- Existing full unittest suite: **521 tests, OK (1 skipped)**, genuine Python process exit **0**.
+- `git diff --check`: exit **0**; static audit: no acquisition/live-host/hardware/control code or R2 source changes; staged secret/credential audit: **0 findings**.
+- No stage D/E or live/hardware test was performed. R3.0 stops here; no R3.1 implementation was started.

@@ -243,6 +243,10 @@ R2.6 adversarially tests and hardens the fixture-only integration path across ca
 
 R2.7 completes the final audit of R2.0–R2.6 and closes R2 as a fixture-only, read-only integration, canonical telemetry, provenance/trust, reporting, and CLI architecture. The audit confirmed one remaining metadata defect: canonical `to_benchmark_manifest()` now validates explicit environment/workload metadata as JSON-native and bounded before producing a manifest. All USB, platform/ACPI, partial/unavailable/invalid, provenance, serialization, immutability, CLI, and trust-aware workflows remain covered by regression tests. See [docs/r2-architecture-closure.md](docs/r2-architecture-closure.md). No live acquisition, host/hardware access, dependency, Phase 2 USB-gate change, transport-support expansion, execution, hardware validation, or R3 work was added.
 
+## Live Acquisition Readiness and Safety Architecture (R3.0)
+
+R3.0 is a design-and-documentation-only milestone. [docs/r3-acquisition-readiness.md](docs/r3-acquisition-readiness.md) defines a future Linux acquisition architecture built on the R2 fixture-only foundation, including discovery/identity selection, allowlisted read-only acquisition, normalization, freshness, partial/error states, provenance/session identity, trust-aware reporting integration, multi-source handling, a detailed threat model, layered allowlist enforcement, and staged approval-gated testing and R3.1+ roadmap. No live acquisition implementation, hardware access, trusted host attestation, hardware validation, execution, dependency, or R2 behavior change was added; Stages D/E were not performed.
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
