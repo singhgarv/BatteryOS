@@ -67,6 +67,8 @@ TOP_LEVEL_KEYS = frozenset(
         "execution_performed",
         "hardware_validated",
         "host_access_performed",
+        "hardware_observed",
+        "trusted_host_observation",
     }
 )
 SOURCE_KEYS = frozenset(
@@ -102,6 +104,8 @@ SAFETY_FLAGS = {
     "execution_performed": False,
     "hardware_validated": False,
     "host_access_performed": False,
+    "hardware_observed": False,
+    "trusted_host_observation": False,
 }
 REQUIRED_TOP_LEVEL = (
     "kind",
@@ -986,6 +990,19 @@ def validate_capture_bundle(payload: Any) -> CaptureValidationResult:
                         )
                     )
                 final_provenance = validated_provenance
+        existing_claim_issues = {
+            (issue.code, issue.path)
+            for issue in issues
+            if issue.code in FORBIDDEN_CLAIM_CODES
+        }
+        for finding in inspect_external_claims(payload, path=""):
+            if finding.code not in FORBIDDEN_CLAIM_CODES:
+                continue
+            key = (finding.code, finding.path)
+            if key in existing_claim_issues:
+                continue
+            existing_claim_issues.add(key)
+            issues.append(_issue(finding.code, finding.path, finding.message))
         valid = not any(issue.severity == "error" for issue in issues)
         bundle = None
         if valid:

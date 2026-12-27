@@ -623,11 +623,11 @@ def _prepare_fixture(
     normalized = evaluation.get("normalized_samples")
     normalized_samples = normalized if isinstance(normalized, list) else []
     manifest = _fixture_manifest(item, normalized_samples, workload)
-    sanitized_manifest, _manifest_findings = sanitize_kernel_reported_claims(
+    sanitized_manifest, manifest_findings = sanitize_kernel_reported_claims(
         manifest, path=f"{label}.manifest"
     )
     trust = build_external_trust_summary(
-        _merge_claim_findings(findings),
+        _merge_claim_findings(findings, manifest_findings),
         input_kind=INPUT_KIND_LINUX_TELEMETRY_FIXTURE,
     )
     phase2 = _phase2_summary(evaluation)
@@ -650,11 +650,11 @@ def prepare_evidence(item: Any, *, label: str = "candidate") -> PreparedEvidence
         if input_kind == INPUT_KIND_BENCHMARK_MANIFEST:
             manifest = _copy(dict(item))
             manifest.pop("kind", None)
-            sanitized_manifest, _manifest_findings = sanitize_kernel_reported_claims(
+            sanitized_manifest, manifest_findings = sanitize_kernel_reported_claims(
                 manifest, path=f"{label}.manifest"
             )
             trust = build_external_trust_summary(
-                _merge_claim_findings(findings),
+                _merge_claim_findings(findings, manifest_findings),
                 input_kind=INPUT_KIND_BENCHMARK_MANIFEST,
             )
             return PreparedEvidence(

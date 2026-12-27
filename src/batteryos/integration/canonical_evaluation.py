@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from batteryos.benchmark.analysis import analyze_sampling
+from batteryos.immutability import freeze_value
 from batteryos.integration.mappings import (
     CANONICAL_MEASUREMENT_FIELDS,
     PHASE2_FIELD_UNITS,
@@ -29,6 +30,7 @@ from batteryos.integration.models import (
 from batteryos.integration.validation import validate_capture_bundle
 from batteryos.reporting.provenance_trust import (
     build_external_trust_summary,
+    forbidden_claim_findings,
     inspect_external_claims,
 )
 from batteryos.telemetry.linux_validation.model import TelemetryIssue
@@ -120,6 +122,18 @@ class CanonicalRecordEvaluation:
     hardware_observed: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
 
+    def __post_init__(self) -> None:
+        for name in (
+            "measurements",
+            "measurement_states",
+            "field_provenance",
+            "conversions",
+            "source_keys",
+        ):
+            object.__setattr__(self, name, freeze_value(getattr(self, name)))
+        object.__setattr__(self, "unsupported_fields", tuple(self.unsupported_fields))
+        object.__setattr__(self, "issues", tuple(self.issues))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "source_id": self.source_id,
@@ -132,10 +146,10 @@ class CanonicalRecordEvaluation:
             "timestamp": self.timestamp,
             "raw_timestamp": self.raw_timestamp,
             "measurements": copy.deepcopy(self.measurements),
-            "measurement_states": dict(self.measurement_states),
-            "field_provenance": dict(self.field_provenance),
+            "measurement_states": copy.deepcopy(self.measurement_states),
+            "field_provenance": copy.deepcopy(self.field_provenance),
             "conversions": copy.deepcopy(self.conversions),
-            "source_keys": dict(self.source_keys),
+            "source_keys": copy.deepcopy(self.source_keys),
             "unsupported_fields": list(self.unsupported_fields),
             "issues": [issue.to_dict() for issue in self.issues],
             "read_only": self.read_only,
@@ -166,6 +180,11 @@ class CanonicalSourceEvaluation:
     hardware_validated: bool = field(default=False, init=False)
     hardware_observed: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "records", tuple(self.records))
+        object.__setattr__(self, "sampling", freeze_value(self.sampling))
+        object.__setattr__(self, "issues", tuple(self.issues))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -219,6 +238,17 @@ class CanonicalEvaluationResult:
     hardware_observed: bool = field(default=False, init=False)
     trusted_host_observation: bool = field(default=False, init=False)
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sources", tuple(self.sources))
+        object.__setattr__(self, "sampling", freeze_value(self.sampling))
+        object.__setattr__(
+            self, "sampling_by_source", freeze_value(self.sampling_by_source)
+        )
+        object.__setattr__(self, "issues", tuple(self.issues))
+        object.__setattr__(
+            self, "provenance_trust", freeze_value(self.provenance_trust)
+        )
+
     @property
     def records(self) -> tuple[CanonicalRecordEvaluation, ...]:
         return tuple(record for source in self.sources for record in source.records)
@@ -248,16 +278,48 @@ class CanonicalEvaluationResult:
             raise ValueError("run_id must be a non-empty string")
         if not isinstance(test_name, str) or not test_name.strip():
             raise ValueError("test_name must be a non-empty string")
+        workload_findings = inspect_external_claims(workload, path="workload")
+        if forbidden_claim_findings(workload_findings):
+            raise ValueError(
+                "workload metadata must not contain host-observation, attestation, or hardware-validation claims"
+            )
         if isinstance(workload, str):
             from batteryos.benchmark.workloads import describe_workload
 
-            workload_value = describe_workload(workload)
+            try:
+                workload_value = describe_workload(workload)
+            except ValueError as error:
+                raise ValueError(str(error)) from error
         elif isinstance(workload, Mapping):
-            workload_value = copy.deepcopy(dict(workload))
-            if not isinstance(workload_value.get("name"), str) or not workload_value["name"].strip():
+            from batteryos.benchmark.workloads import describe_workload
+
+            name = workload.get("name")
+            if not isinstance(name, str) or not name.strip():
                 raise ValueError("workload must include a non-empty name")
+            description = workload.get("description")
+            if description is not None and not isinstance(description, str):
+                raise ValueError("workload.description must be a string when supplied")
+            try:
+                workload_value = describe_workload(name, description)
+            except ValueError as error:
+                raise ValueError(str(error)) from error
+            for timestamp_key in ("start_timestamp", "end_timestamp"):
+                if timestamp_key in workload:
+                    workload_value[timestamp_key] = copy.deepcopy(
+                        workload.get(timestamp_key)
+                    )
         else:
             raise ValueError("workload must be a workload name string or object")
+        if environment is not None:
+            if not isinstance(environment, Mapping):
+                raise ValueError("environment must be a mapping when supplied")
+            environment_findings = inspect_external_claims(
+                environment, path="environment"
+            )
+            if forbidden_claim_findings(environment_findings):
+                raise ValueError(
+                    "environment metadata must not contain host-observation, attestation, or hardware-validation claims"
+                )
         candidates = [
             source
             for source in self.sources
@@ -712,6 +774,19 @@ def evaluate_canonical_capture(
             provenance_trust=provenance_trust,
         )
     bundle = validation.bundle
+    if bundle.status == "invalid":
+        return _invalid_result(
+            payload,
+            (
+                _issue(
+                    "capture.invalid_status",
+                    "status",
+                    "capture status is invalid; no canonical evaluation was performed",
+                ),
+            ),
+            source_id=source_id,
+            provenance_trust=provenance_trust,
+        )
     sources = list(bundle.sources)
     if source_id is not None:
         if not isinstance(source_id, str) or not source_id:
@@ -755,6 +830,8 @@ def evaluate_canonical_capture(
         )
     source_tuple = tuple(source_results)
     status = _overall_status([source.status for source in source_tuple])
+    if status == "evaluated" and bundle.status in {"partial", "interrupted"}:
+        status = "partial"
     issues: list[TelemetryIssue] = list(validation.issues)
     issues.extend(bundle.capture_issues)
     for source in source_tuple:

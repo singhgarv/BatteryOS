@@ -19,7 +19,10 @@ from batteryos.integration.models import (
     CapturePhase2Result,
 )
 from batteryos.integration.phase2_adapter import adapt_capture_to_phase2
-from batteryos.integration.validation import validate_capture_bundle
+from batteryos.integration.validation import (
+    _validate_metadata_value,
+    validate_capture_bundle,
+)
 from batteryos.reporting import (
     PIPELINE_DEFERRED,
     PIPELINE_INVALID_INPUT,
@@ -30,7 +33,9 @@ from batteryos.reporting import (
     analyze_trust_aware_report,
 )
 from batteryos.reporting.provenance_trust import (
+    FORBIDDEN_CLAIM_CODES,
     build_external_trust_summary,
+    forbidden_claim_findings,
     inspect_external_claims,
     kernel_claim_findings,
 )
@@ -106,6 +111,20 @@ def _canonical_summary(canonical: Any) -> dict[str, Any] | None:
     }
 
 
+def _metadata_claim_findings(
+    bundle: CaptureBundle,
+    report_metadata: Any = None,
+) -> tuple[Any, ...]:
+    findings = list(
+        inspect_external_claims(bundle.capture_metadata, path="capture_metadata")
+    )
+    if isinstance(report_metadata, Mapping):
+        findings.extend(
+            inspect_external_claims(report_metadata, path="report_metadata")
+        )
+    return tuple(findings)
+
+
 def _integration_metadata(
     bundle: CaptureBundle,
     phase2_result: CapturePhase2Result | None,
@@ -114,9 +133,10 @@ def _integration_metadata(
     bridge_partial: bool = False,
     extra_issues: list[TelemetryIssue] | None = None,
     canonical_evaluation: Any = None,
+    report_metadata: Any = None,
 ) -> dict[str, Any]:
     trust_findings = kernel_claim_findings(
-        inspect_external_claims(bundle.capture_metadata, path="capture_metadata")
+        _metadata_claim_findings(bundle, report_metadata)
     )
     metadata = {
         "capture_id": bundle.capture_id,
@@ -142,8 +162,10 @@ def _integration_metadata(
         "r1_report_status": report_status,
         "bridge_partial": bridge_partial,
         "hardware_validated": False,
-        "execution_performed": False,
+        "hardware_observed": False,
         "host_access_performed": False,
+        "trusted_host_observation": False,
+        "execution_performed": False,
         "read_only": True,
         "advisory_only": True,
     }
@@ -220,6 +242,10 @@ def _merged_report_metadata(
             )
         )
         return merged
+    findings = inspect_external_claims(report_metadata, path="report_metadata")
+    for finding in forbidden_claim_findings(findings):
+        issues.append(_issue(finding.code, "error", finding.path, finding.message))
+    node_state = {"nodes": 0}
     for key, value in report_metadata.items():
         if not isinstance(key, str) or not key:
             issues.append(
@@ -231,7 +257,26 @@ def _merged_report_metadata(
                 )
             )
             continue
-        merged[key] = _copy(value)
+        value_issues: list[TelemetryIssue] = []
+        validated = _validate_metadata_value(
+            value,
+            path=f"report_metadata.{key}",
+            issues=value_issues,
+            depth=0,
+            state=node_state,
+        )
+        if value_issues:
+            for value_issue in value_issues:
+                issues.append(
+                    _issue(
+                        "report.metadata_invalid_value",
+                        "error",
+                        value_issue.path,
+                        value_issue.message,
+                    )
+                )
+            continue
+        merged[key] = validated
     return merged
 
 
@@ -494,8 +539,10 @@ def _bridge_capture_to_report(
             "validation_issues": [issue.to_dict() for issue in validation.issues],
             "bridge_limitations": list(BRIDGE_LIMITATIONS),
             "hardware_validated": False,
+            "hardware_observed": False,
             "execution_performed": False,
             "host_access_performed": False,
+            "trusted_host_observation": False,
             "read_only": True,
             "advisory_only": True,
         }
@@ -587,7 +634,13 @@ def _bridge_capture_to_report(
         bridge_issues.extend(canonical_result.issues)
     merged = _merged_report_metadata(bundle, report_metadata, bridge_issues)
     if any(
-        issue.code in {"report.metadata_invalid", "report.metadata_invalid_key"}
+        issue.code in FORBIDDEN_CLAIM_CODES
+        or issue.code
+        in {
+            "report.metadata_invalid",
+            "report.metadata_invalid_key",
+            "report.metadata_invalid_value",
+        }
         for issue in bridge_issues
     ):
         issues = _unique_issues(
@@ -631,11 +684,7 @@ def _bridge_capture_to_report(
         )
     try:
         capture_trust_state = AnalysisTrustState.from_findings(
-            kernel_claim_findings(
-                inspect_external_claims(
-                    bundle.capture_metadata, path="capture_metadata"
-                )
-            ),
+            kernel_claim_findings(_metadata_claim_findings(bundle, report_metadata)),
             input_kind="linux_capture_bundle",
         )
         report = analyze_trust_aware_report(
@@ -710,6 +759,7 @@ def _bridge_capture_to_report(
         bridge_partial=capture_partial or bridge_status == PIPELINE_PARTIAL,
         extra_issues=list(issues),
         canonical_evaluation=canonical_result,
+        report_metadata=report_metadata,
     )
     metadata["r1_bridge_status"] = bridge_status
     metadata["r1_wrapper_data_error_count"] = len(wrapper.get("data_errors", []))
@@ -739,8 +789,10 @@ def bridge_capture_to_report(
             integration_metadata={
                 "bridge_limitations": list(BRIDGE_LIMITATIONS),
                 "hardware_validated": False,
+                "hardware_observed": False,
                 "execution_performed": False,
                 "host_access_performed": False,
+                "trusted_host_observation": False,
                 "read_only": True,
                 "advisory_only": True,
             },

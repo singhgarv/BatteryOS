@@ -10,6 +10,7 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
+from batteryos.immutability import freeze_value
 from batteryos.telemetry.linux_validation.model import TelemetryIssue
 
 CAPTURE_KIND = "batteryos_linux_capture"
@@ -74,8 +75,8 @@ class CaptureSource:
     issues: tuple[TelemetryIssue, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "units", _copy(dict(self.units)))
-        object.__setattr__(self, "attributes", _copy(dict(self.attributes)))
+        object.__setattr__(self, "units", freeze_value(dict(self.units)))
+        object.__setattr__(self, "attributes", freeze_value(dict(self.attributes)))
         object.__setattr__(self, "issues", tuple(self.issues))
 
     def to_dict(self) -> dict[str, Any]:
@@ -107,9 +108,11 @@ class CaptureRecord:
     issues: tuple[TelemetryIssue, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "measurements", _copy(dict(self.measurements)))
-        object.__setattr__(self, "units", _copy(dict(self.units)))
-        object.__setattr__(self, "field_provenance", _copy(dict(self.field_provenance)))
+        object.__setattr__(self, "measurements", freeze_value(dict(self.measurements)))
+        object.__setattr__(self, "units", freeze_value(dict(self.units)))
+        object.__setattr__(
+            self, "field_provenance", freeze_value(dict(self.field_provenance))
+        )
         object.__setattr__(self, "issues", tuple(self.issues))
 
     def to_dict(self) -> dict[str, Any]:
@@ -145,11 +148,15 @@ class CaptureBundle:
     execution_performed: bool = field(default=False, init=False)
     hardware_validated: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
+    hardware_observed: bool = field(default=False, init=False)
+    trusted_host_observation: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "sources", tuple(self.sources))
         object.__setattr__(self, "records", tuple(self.records))
-        object.__setattr__(self, "capture_metadata", _copy(dict(self.capture_metadata)))
+        object.__setattr__(
+            self, "capture_metadata", freeze_value(dict(self.capture_metadata))
+        )
         object.__setattr__(self, "capture_issues", tuple(self.capture_issues))
 
     def to_dict(self) -> dict[str, Any]:
@@ -170,6 +177,8 @@ class CaptureBundle:
             "execution_performed": self.execution_performed,
             "hardware_validated": self.hardware_validated,
             "host_access_performed": self.host_access_performed,
+            "hardware_observed": self.hardware_observed,
+            "trusted_host_observation": self.trusted_host_observation,
         }
 
 
@@ -185,6 +194,8 @@ class CaptureValidationResult:
     execution_performed: bool = field(default=False, init=False)
     hardware_validated: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
+    hardware_observed: bool = field(default=False, init=False)
+    trusted_host_observation: bool = field(default=False, init=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -196,6 +207,8 @@ class CaptureValidationResult:
             "execution_performed": self.execution_performed,
             "hardware_validated": self.hardware_validated,
             "host_access_performed": self.host_access_performed,
+            "hardware_observed": self.hardware_observed,
+            "trusted_host_observation": self.trusted_host_observation,
         }
 
 
@@ -219,6 +232,17 @@ class CapturePhase2Result:
     execution_performed: bool = field(default=False, init=False)
     hardware_validated: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
+    hardware_observed: bool = field(default=False, init=False)
+    trusted_host_observation: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "raw_records", tuple(self.raw_records))
+        object.__setattr__(self, "evaluation", freeze_value(self.evaluation))
+        object.__setattr__(
+            self, "auxiliary_source_ids", tuple(self.auxiliary_source_ids)
+        )
+        object.__setattr__(self, "mapping_notes", tuple(self.mapping_notes))
+        object.__setattr__(self, "issues", tuple(self.issues))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -241,6 +265,8 @@ class CapturePhase2Result:
             "execution_performed": self.execution_performed,
             "hardware_validated": self.hardware_validated,
             "host_access_performed": self.host_access_performed,
+            "hardware_observed": self.hardware_observed,
+            "trusted_host_observation": self.trusted_host_observation,
         }
 
 
@@ -260,9 +286,15 @@ class CaptureBridgeResult:
     execution_performed: bool = field(default=False, init=False)
     hardware_validated: bool = field(default=False, init=False)
     host_access_performed: bool = field(default=False, init=False)
+    hardware_observed: bool = field(default=False, init=False)
+    trusted_host_observation: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "integration_metadata", _copy(dict(self.integration_metadata)))
+        object.__setattr__(
+            self,
+            "integration_metadata",
+            freeze_value(dict(self.integration_metadata)),
+        )
         object.__setattr__(self, "issues", tuple(self.issues))
 
     def to_dict(self) -> dict[str, Any]:
@@ -289,4 +321,6 @@ class CaptureBridgeResult:
             "execution_performed": self.execution_performed,
             "hardware_validated": self.hardware_validated,
             "host_access_performed": self.host_access_performed,
+            "hardware_observed": self.hardware_observed,
+            "trusted_host_observation": self.trusted_host_observation,
         }

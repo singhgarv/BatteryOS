@@ -11,6 +11,11 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from batteryos.cli._path_guard import (
+    PROTECTED_HOST_PREFIXES,
+    is_protected_host_path,
+    normalized_path_for_guard,
+)
 from batteryos.integration import (
     bridge_capture_to_report,
     capture_to_json,
@@ -23,7 +28,6 @@ from batteryos.reporting import (
     PIPELINE_UNAVAILABLE_EVIDENCE,
 )
 
-PROTECTED_HOST_PREFIXES = ("/sys", "/proc", "/dev", "/run", "/var/run")
 MAX_INPUT_BYTES = 5_000_000
 
 
@@ -44,15 +48,11 @@ def _error_output(message: str) -> None:
 
 
 def _normalized_path_for_guard(path_text: str) -> str:
-    return path_text.strip().replace("\\", "/")
+    return normalized_path_for_guard(path_text)
 
 
 def _is_protected_host_path(path_text: str) -> bool:
-    normalized = _normalized_path_for_guard(path_text)
-    for prefix in PROTECTED_HOST_PREFIXES:
-        if normalized == prefix or normalized.startswith(prefix + "/"):
-            return True
-    return False
+    return is_protected_host_path(path_text)
 
 
 def _load_json_file(path_text: str) -> Any:

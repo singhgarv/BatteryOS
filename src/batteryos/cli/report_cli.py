@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from batteryos.cli._path_guard import is_protected_host_path
 from batteryos.reporting import (
     PIPELINE_INVALID_INPUT,
     PIPELINE_UNAVAILABLE_EVIDENCE,
@@ -36,6 +37,12 @@ def _error_output(message: str) -> None:
 
 
 def _load_json_file(path_text: str) -> Any:
+    if not isinstance(path_text, str) or not path_text.strip():
+        raise ReportInputError("input path must be non-empty")
+    if is_protected_host_path(path_text):
+        raise ReportInputError(
+            "input path is a live host interface path; explicit fixture JSON files only"
+        )
     path = Path(path_text)
     try:
         text = path.read_text(encoding="utf-8")

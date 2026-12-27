@@ -9,6 +9,8 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any
 
+from batteryos.immutability import freeze_value
+
 REPORT_SCHEMA_VERSION = 1
 REPORT_SCOPE = "batteryos_consolidated_advisory_report"
 
@@ -61,6 +63,22 @@ class BatteryOSReport:
     advisory_only: bool = field(default=True, init=False)
     execution_performed: bool = field(default=False, init=False)
     hardware_validated: bool = field(default=False, init=False)
+    hardware_observed: bool = field(default=False, init=False)
+    host_access_performed: bool = field(default=False, init=False)
+    trusted_host_observation: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        for name in (
+            "input_metadata",
+            "validation_results",
+            "sampling_quality",
+            "baseline_analysis",
+            "battery_intelligence",
+            "policy_evaluation",
+            "evidence_provenance",
+            "warnings_and_limitations",
+        ):
+            object.__setattr__(self, name, freeze_value(getattr(self, name)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -70,6 +88,9 @@ class BatteryOSReport:
             "advisory_only": self.advisory_only,
             "execution_performed": self.execution_performed,
             "hardware_validated": self.hardware_validated,
+            "hardware_observed": self.hardware_observed,
+            "host_access_performed": self.host_access_performed,
+            "trusted_host_observation": self.trusted_host_observation,
             "input_metadata": _json_value(self.input_metadata),
             "validation_results": _json_value(self.validation_results),
             "sampling_quality": _json_value(self.sampling_quality),

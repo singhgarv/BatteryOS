@@ -32,6 +32,7 @@
 23. [R2.3 provenance trust boundary and reporting integrity addendum](#23-r23-provenance-trust-boundary-and-reporting-integrity-addendum)
 24. [R2.4 trust-aware analysis APIs and downstream gating addendum](#24-r24-trust-aware-analysis-apis-and-downstream-gating-addendum)
 25. [R2.5 transport-neutral canonical telemetry evaluation addendum](#25-r25-transport-neutral-canonical-telemetry-evaluation-addendum)
+26. [R2.6 integration boundary hardening addendum](#26-r26-integration-boundary-hardening-addendum)
 
 ---
 
@@ -1129,3 +1130,38 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 ### 25.3 Verification
 
 - Focused R2.5 tests: **13 tests, OK**, exit **0**. Combined focused R2.5 + R2.3/R1/R2.1/R2.4 tests: **113 tests, OK**, exit **0**. Phase 2/4 regressions (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**. Full unittest suite: **502 tests, OK (1 skipped)**, genuine Python process exit **0**. Compile checks, `git diff --check`, static safety/USB-gate/trust-aware-fallback audits, and scope checks passed; no Phase 1–6 source or existing test changes; existing uncommitted work preserved; nothing staged, committed, pushed, stashed, reset, reverted, rebased, or amended.
+
+---
+
+## 26. R2.6 Integration Boundary Hardening Addendum
+
+> This append-only entry records the R2.6 fixture-only integration boundary hardening milestone. Sections 1–25 remain historical and were not rewritten.
+
+### 26.1 Confirmed defects and fixes
+
+- Hardened the R2.3 claim scanner/sanitizer: mapping keys and dataclass fields named `kernel_reported` are now detected; dataclass sanitizer values are cleaned and forged dataclass kernel fields are renamed to safe mapping output. This closes the gap where key-only claims were renamed by sanitization but absent from claim diagnostics.
+- Hardened R2.1 capture validation: the full capture payload (not only `capture_metadata`) is scanned for forbidden host-observation/attestation/hardware-validation claims, so nested source attributes/units/record metadata cannot retain forged claims; structured issue paths/codes remain.
+- Hardened R2.1 bridge metadata: `report_metadata` overrides are validated as JSON-native bounded metadata using capture metadata limits (`report.metadata_invalid_value`), forbidden claims return `invalid_input`, and report-metadata `kernel_reported` claims propagate into bridge/report trust diagnostics.
+- Fixed R2.5 canonical capture-status propagation: `invalid` captures return `valid=False`, `status="invalid"`, `capture.invalid_status`, and no evaluated sources/records; `partial`/`interrupted` captures downgrade otherwise evaluated results to `partial`.
+- Added deep read-only nested result containers in `src/batteryos/immutability.py` and applied them to capture bundle/validation/Phase 2/bridge models, canonical result/source/record models, and R1 `BatteryOSReport`. Nested mutation attempts now raise `TypeError`; `to_dict`/JSON exports remain defensive mutable copies.
+- Hardened canonical manifest metadata: workload mappings are normalized through `describe_workload` (rejecting unknown names and dropping arbitrary caller keys), and explicit workload/environment metadata containing forbidden host/attestation/validation claims is rejected with `ValueError`.
+- Fixed fixture CLI path guards: shared `batteryos.cli._path_guard` normalizes lexical paths and rejects protected host roots plus traversal segments before reads/stats in both `battery-capture` and `battery-report`.
+- Extended invariant safety flags across public outputs: capture, validation, Phase 2 adaptation, bridge, and R1 report output models/serialization and `integration_metadata` expose all seven flags; R2.1 validation accepts optional `hardware_observed=False`/`trusted_host_observation=False` while rejecting truthy values.
+- Added `tests/test_integration_boundary_hardening.py` (15 focused tests) covering USB -> Phase 2 -> trust-aware report, platform/ACPI canonical -> trust-aware report, unsupported/deferred routes, multiple battery/mixed sources, duplicate/missing/conflicting IDs, partial/invalid/unavailable propagation, nested/forged claims and kernel sanitization, report metadata, canonical manifest metadata, mutation resistance, serialization round trips, CLI success/error/protected paths, trust-aware routing, and safety flags.
+- Added `docs/integration-boundary-hardening.md`; updated README and `project_structure.txt`. No Phase 1–6 source, existing test, dependency, Phase 2 USB eligibility gate, live host, filesystem collector, hardware, subprocess, network, transport-support expansion, or control action changes.
+
+### 26.2 Remaining limitations
+
+- Transports other than USB and the explicit platform/ACPI canonical bridge branch remain deferred for bridge integration; canonical evaluation is not transport-support or hardware-support evidence.
+- Live acquisition, host attestation, hardware validation, freshness/redaction/TOCTOU hardening, and execution remain unimplemented; trusted host observation remains unavailable.
+- R2.6 immutability is ordinary in-process defensive container immutability, not cryptographic protection.
+- Existing Phase 1–6 direct APIs retain historical metadata-trusting compatibility behavior; integration/reporting boundaries must continue to be used for untrusted fixture evidence.
+
+### 26.3 Verification
+
+- Focused R2.6 tests: **15 tests, OK**, exit **0**.
+- Combined focused R2.6 + R2.1–R2.5/R1 tests (`test_integration_boundary_hardening`, `test_capture_bundle`, `test_canonical_evaluation`, `test_provenance_trust_boundary`, `test_trust_aware_analysis`, `test_reporting`): **128 tests, OK**, exit **0**.
+- Phase 2/4 regressions (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**; Phase 2/4 source diff empty.
+- Full unittest suite: **517 tests, OK (1 skipped)**, genuine Python process exit **0**.
+- `py_compile` on changed Python files: exit **0**; `git diff --check`: exit **0**.
+- Static audit: no forbidden live-host/control/subprocess/network imports or calls in changed fixture paths; Phase 2 USB gate unchanged; bridge calls `analyze_trust_aware_report` with no legacy `analyze_report` fallback; pipeline uses trust-aware wrappers. No Phase 1–6 source or existing test changes; no dependencies; no hardware validation or execution claim.

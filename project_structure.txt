@@ -1,7 +1,7 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.5. Phase 2-6 are preserved in local commits on main (not pushed).
+# Reconciled through R2.6. Phase 2-6 are preserved in local commits on main (not pushed).
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
-# R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation.
+# R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -34,6 +34,7 @@ GBat/
 │       │   ├── quality.py
 │       │   ├── report.py
 │       │   └── statistics.py
+│       ├── immutability.py               # R2.6 read-only nested result-container helpers
 │       ├── integration/                  # R2.1 fixture-only capture bundle + Phase2/R1 bridge
 │       │   ├── __init__.py
 │       │   ├── canonical_evaluation.py   # R2.5 transport-neutral canonical telemetry evaluation
@@ -70,6 +71,7 @@ GBat/
 │       │   └── serialization.py
 │       ├── cli/
 │       │   ├── __init__.py
+│       │   ├── _path_guard.py            # R2.6 shared lexical fixture-input path guard
 │       │   ├── battery_d.py
 │       │   ├── batteryctl.py
 │       │   ├── capture_cli.py            # standalone battery-capture CLI (explicit fixture JSON only)
@@ -107,7 +109,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 27 unittest files, 502 tests total (1 skipped on Windows)
+├── tests/                                # 28 unittest files, 517 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -120,6 +122,7 @@ GBat/
 │   ├── test_provenance_trust_boundary.py # R2.3 trust/provenance adversarial tests
 │   ├── test_trust_aware_analysis.py      # R2.4 trust-aware API/gating/bypass tests
 │   ├── test_canonical_evaluation.py      # R2.5 canonical transport-neutral evaluation tests
+│   ├── test_integration_boundary_hardening.py # R2.6 end-to-end boundary/adversarial tests
 │   ├── test_apps.py
 │   ├── test_battery_sensor.py
 │   ├── test_batteryos_telemetry.py
@@ -140,6 +143,7 @@ GBat/
 │   ├── battery-baseline-protocol.md
 │   ├── battery-intelligence-engine.md
 │   ├── battery-policy-engine.md
+│   ├── integration-boundary-hardening.md  # R2.6 end-to-end boundary hardening notes
 │   ├── batteryos-integration-report.md   # R1 reporting layer architecture/input/schema/CLI
 │   ├── controlled-battery-baseline-engine.md
 │   ├── linux-capture-bundle-contract.md   # R2.1 fixture-only capture contract/Phase2/R1 bridge/CLI

@@ -9,7 +9,7 @@ can establish host observation.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Any
 
 TRUST_LEVEL_UNAVAILABLE = "unavailable"
@@ -165,6 +165,15 @@ def _scan(
                             "hardware-validation claim is forbidden in external evidence",
                         )
                     )
+                elif key_folded == _KERNEL_CLAIM_TOKEN:
+                    findings.append(
+                        ClaimFinding(
+                            KERNEL_CLAIM_CODE,
+                            child,
+                            _KERNEL_CLAIM_TOKEN,
+                            "externally supplied kernel_reported key is unverified and is quarantined as unknown",
+                        )
+                    )
                 _scan(item, path=child, findings=findings, seen=seen, state=state)
         finally:
             state["depth"] -= 1
@@ -197,9 +206,48 @@ def _scan(
         state["depth"] += 1
         try:
             for data_field in fields(value):
+                child = f"{path}.{data_field.name}"
+                item = getattr(value, data_field.name)
+                field_folded = data_field.name.strip().casefold()
+                if field_folded in _HOST_CLAIM_KEYS and _is_truthy_claim(item):
+                    findings.append(
+                        ClaimFinding(
+                            HOST_CLAIM_CODE,
+                            child,
+                            item,
+                            "host-observation field is forbidden in external evidence",
+                        )
+                    )
+                elif field_folded in _ATTESTATION_CLAIM_KEYS and _is_truthy_claim(item):
+                    findings.append(
+                        ClaimFinding(
+                            ATTESTATION_CLAIM_CODE,
+                            child,
+                            item,
+                            "trusted-attestation field is forbidden in external evidence",
+                        )
+                    )
+                elif field_folded in _VALIDATION_CLAIM_KEYS and _is_truthy_claim(item):
+                    findings.append(
+                        ClaimFinding(
+                            VALIDATION_CLAIM_CODE,
+                            child,
+                            item,
+                            "hardware-validation field is forbidden in external evidence",
+                        )
+                    )
+                elif field_folded == _KERNEL_CLAIM_TOKEN:
+                    findings.append(
+                        ClaimFinding(
+                            KERNEL_CLAIM_CODE,
+                            child,
+                            _KERNEL_CLAIM_TOKEN,
+                            "externally supplied kernel_reported field is unverified and is quarantined as unknown",
+                        )
+                    )
                 _scan(
-                    getattr(value, data_field.name),
-                    path=f"{path}.{data_field.name}",
+                    item,
+                    path=child,
                     findings=findings,
                     seen=seen,
                     state=state,
@@ -307,6 +355,50 @@ def sanitize_kernel_reported_claims(
                 _clean(child, f"{item_path}[{index}]", depth + 1)
                 for index, child in enumerate(item)
             )
+        if is_dataclass(item) and not isinstance(item, type):
+            identity = id(item)
+            if identity in seen:
+                return item
+            seen.add(identity)
+            try:
+                field_defs = tuple(fields(item))
+                has_kernel_field = any(
+                    data_field.name.strip().casefold() == _KERNEL_CLAIM_TOKEN
+                    for data_field in field_defs
+                )
+                if has_kernel_field:
+                    renamed: dict[str, Any] = {}
+                    for data_field in field_defs:
+                        child_path = _child_path(item_path, data_field.name)
+                        key = data_field.name
+                        if data_field.name.strip().casefold() == _KERNEL_CLAIM_TOKEN:
+                            findings.append(
+                                ClaimFinding(
+                                    KERNEL_CLAIM_CODE,
+                                    child_path,
+                                    "kernel_reported",
+                                    "externally supplied kernel_reported field is unverified and was quarantined as unknown",
+                                )
+                            )
+                            key = "unknown"
+                        original = getattr(item, data_field.name)
+                        renamed[key] = _clean(original, child_path, depth + 1)
+                    return renamed
+                updates: dict[str, Any] = {}
+                for data_field in field_defs:
+                    child_path = _child_path(item_path, data_field.name)
+                    original = getattr(item, data_field.name)
+                    cleaned = _clean(original, child_path, depth + 1)
+                    if cleaned is not original:
+                        updates[data_field.name] = cleaned
+                if not updates:
+                    return item
+                try:
+                    return replace(item, **updates)
+                except Exception:
+                    return item
+            finally:
+                seen.remove(identity)
         return item
 
     sanitized = _clean(value, path, 0)
@@ -399,7 +491,13 @@ def combine_trust_summaries(
     if not available:
         return unavailable_trust_summary("no evidence trust metadata was available")
     merged: list[dict[str, Any]] = []
+    claimed = False
     for label, summary in sorted(available, key=lambda item: item[0]):
+        if (
+            summary.get("claimed_kernel_reported") is True
+            or summary.get("quarantined_kernel_reported") is True
+        ):
+            claimed = True
         claims = summary.get("unverified_claims")
         if isinstance(claims, list):
             for claim in claims:
@@ -416,14 +514,15 @@ def combine_trust_summaries(
     )
     summary = _base_trust_summary()
     truncated = len(merged) > MAX_TRUST_DIAGNOSTIC_CLAIMS
+    claimed = claimed or bool(merged)
     summary.update(
         {
-            "claimed_kernel_reported": bool(merged),
-            "quarantined_kernel_reported": bool(merged),
+            "claimed_kernel_reported": claimed,
+            "quarantined_kernel_reported": claimed,
             "original_claimed_provenance_classes": (
-                ["kernel_reported"] if merged else []
+                ["kernel_reported"] if claimed else []
             ),
-            "unverified_claim_count": len(merged),
+            "unverified_claim_count": max(len(merged), 1 if claimed else 0),
             "unverified_claims_truncated": truncated,
             "unverified_claims": merged[:MAX_TRUST_DIAGNOSTIC_CLAIMS],
             "evidence_item_count": len(available),
