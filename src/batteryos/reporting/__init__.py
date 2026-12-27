@@ -58,6 +58,8 @@ from batteryos.reporting.trust_aware_analysis import (
     compare_trust_aware_run_to_baseline,
     evaluate_trust_aware_policy,
 )
+# R3.6 reporting exports are loaded lazily in __getattr__ below so importing
+# this package during R2/R3 module initialization never introduces a cycle.
 
 __all__ = [
     "ANALYSIS_BOUNDARY",
@@ -101,4 +103,72 @@ __all__ = [
     "prepare_evidence",
     "prepare_report_request",
     "report_to_json",
+    "R3_DATA_STATE_ABSENT",
+    "R3_DATA_STATE_FAILED",
+    "R3_DATA_STATE_INVALID",
+    "R3_DATA_STATE_NOT_EXECUTED",
+    "R3_DATA_STATE_REPORTED",
+    "R3_DATA_STATE_UNAVAILABLE",
+    "R3_DATA_STATES",
+    "R3_OUTCOME_CANCELLED",
+    "R3_OUTCOME_CLASSIFICATIONS",
+    "R3_OUTCOME_COMPLETE_EVIDENCE_ISSUE",
+    "R3_OUTCOME_COMPLETE_VALID",
+    "R3_OUTCOME_DEADLINE_EXPIRED",
+    "R3_OUTCOME_EMPTY",
+    "R3_OUTCOME_FAILED",
+    "R3_OUTCOME_INVALID_REPORT",
+    "R3_OUTCOME_INVALID_SESSION",
+    "R3_OUTCOME_PARTIAL",
+    "R3_REPORT_KIND",
+    "R3_REPORT_SCHEMA_VERSION",
+    "R3_REPORT_STATUS_INVALID",
+    "R3_REPORT_STATUS_VALID",
+    "R3_REPORT_STATUSES",
+    "R3_VALIDATION_CLASSIFICATIONS",
+    "R3_VALIDATION_FORGED_TRUST_CLAIM",
+    "R3_VALIDATION_INVALID",
+    "R3_VALIDATION_RESOURCE_LIMIT",
+    "R3_VALIDATION_TAMPERED",
+    "R3_VALIDATION_VALID",
+    "R3AcquisitionReport",
+    "R3ClaimReference",
+    "R3EvidenceSummary",
+    "R3MeasurementSummary",
+    "R3PolicyDecisionSummary",
+    "R3PolicySummary",
+    "R3ReportLimitError",
+    "R3ReportLimits",
+    "R3ReportValidationResult",
+    "R3SessionOutcomeSummary",
+    "R3SessionSummary",
+    "build_r3_acquisition_report",
+    "canonical_r3_report_text",
+    "compute_r3_report_digest",
+    "r3_acquisition_report_from_json",
+    "r3_acquisition_report_to_json",
+    "r3_report_id_for_digest",
+    "r3_report_validation_result_to_json",
+    "seal_r3_acquisition_report",
+    "validate_r3_acquisition_report",
+    "validate_r3_acquisition_report_json",
 ]
+
+
+def __getattr__(name: str):
+    if name in __all__:
+        from importlib import import_module
+
+        for submodule in (
+            "r3_models",
+            "r3_canonical",
+            "r3_bridge",
+            "r3_serialization",
+            "r3_validation",
+        ):
+            module = import_module(f"batteryos.reporting.{submodule}")
+            if hasattr(module, name):
+                value = getattr(module, name)
+                globals()[name] = value
+                return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

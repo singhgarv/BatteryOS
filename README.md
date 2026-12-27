@@ -267,6 +267,10 @@ R3.4 adds the deterministic fixture-only `batteryos.acquisition_session` package
 
 R3.5 adds the offline fixture-only `batteryos.attestation` package: immutable synthetic evidence records/claims/bundles/attestations, R3.4/R3.1 evidence collection, claim-to-evidence traceability, deterministic canonical JSON, SHA-256 integrity digests, strict identity/provenance/completeness/consistency validation, explicit failure classifications and integrity-only attestation verification. It preserves all seven safety invariants plus `simulated=True`, `offline_only=True`, `authenticity_verified=False`, `hardware_attestation_available=False` and `grants_hardware_access=False`, performs no real filesystem/host/USB/device/hardware/crypto-key/TPM/CA access or trusted-origin claim, and explicitly separates digest integrity from authenticity. R3.6 remains deferred. See [docs/r3-attestation-evidence.md](docs/r3-attestation-evidence.md).
 
+## R3 Reporting and Integration Bridge (R3.6)
+
+R3.6 adds the offline `batteryos.reporting` R3 integration layer: immutable acquisition reports, session/policy/outcome/measurement/evidence/claim summaries, deterministic report IDs and SHA-256 report digests, canonical strict JSON serialization/deserialization, strict report validation and resource limits. `build_r3_acquisition_report()` composes R3.4 session results with R3.5 evidence-validation/bundle results, traces every reported synthetic measurement to its evidence and claims, preserves policy denials/approvals/failures and evidence classifications, rejects mismatches/forgery/tampering, keeps authenticity and hardware attestation false, and preserves all seven safety invariants. It performs no real filesystem/host/USB/device/hardware/network/subprocess/control access and does not modify R2 behavior; R3.7/R4.0 remain deferred. See [docs/r3-reporting-integration.md](docs/r3-reporting-integration.md).
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
@@ -292,7 +296,7 @@ The eight-item list below is the original high-level roadmap. It is not the same
 
 ## Legacy Prototype
 
-The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 576-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
+The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 583-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
 
 The legacy prototype contains **state-changing commands that are not part of, and are not gated by, the Phase 6 advisory policy engine**:
 

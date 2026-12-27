@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R3.5. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R3.6. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -8,6 +8,7 @@
 # R3.3 adds the fixture-only in-memory simulated acquisition reader and filesystem threat controls; no real filesystem, host, hardware or live acquisition access is implemented.
 # R3.4 adds the deterministic fixture-only simulated acquisition session orchestrator; no real acquisition, filesystem, host, hardware or daemon access is implemented.
 # R3.5 adds synthetic evidence collection, SHA-256 integrity digests and integrity-only attestation validation; no real crypto keys, hardware-backed attestation or trusted-origin claims are implemented.
+# R3.6 adds the offline R3 reporting/integration bridge over R3.4 session and R3.5 evidence results; no real acquisition, filesystem, host, hardware or execution access is implemented.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -104,7 +105,12 @@ GBat/
 │       │   ├── pipeline.py
 │       │   ├── provenance_trust.py       # R2.3 external-claim/quarantine trust boundary
 │       │   ├── trust_aware_analysis.py   # R2.4 trust-aware Phase 3/5/6 API boundary
-│       │   └── serialization.py
+│       │   ├── serialization.py
+│       │   ├── r3_bridge.py              # R3.6 R3.1--R3.5 reporting integration builder
+│       │   ├── r3_canonical.py           # R3.6 canonical report JSON/ID/digest helpers
+│       │   ├── r3_models.py              # R3.6 immutable report/summary models
+│       │   ├── r3_serialization.py       # R3.6 strict report JSON serialization
+│       │   └── r3_validation.py          # R3.6 strict report validation/tamper checks
 │       ├── cli/
 │       │   ├── __init__.py
 │       │   ├── _path_guard.py            # R2.6 shared lexical fixture-input path guard
@@ -145,7 +151,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 34 unittest files, 576 tests total (1 skipped on Windows)
+├── tests/                                # 35 unittest files, 583 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -165,6 +171,7 @@ GBat/
 │   ├── test_acquisition_simulator.py     # R3.3 in-memory simulated reader/containment/race/limit tests
 │   ├── test_acquisition_simulator_session.py # R3.4 simulated session orchestration/lifecycle/limit tests
 │   ├── test_attestation_evidence.py      # R3.5 synthetic evidence/integrity/attestation threat tests
+│   ├── test_r3_reporting_integration.py  # R3.6 R3 reporting/integration bridge tests
 │   ├── test_apps.py
 │   ├── test_battery_sensor.py
 │   ├── test_batteryos_telemetry.py
@@ -201,6 +208,7 @@ GBat/
 │   ├── r3-simulated-reader.md            # R3.3 in-memory simulated reader/filesystem threat controls
 │   ├── r3-simulated-acquisition-sessions.md # R3.4 deterministic simulated session orchestrator
 │   ├── r3-attestation-evidence.md        # R3.5 synthetic evidence integrity and integrity-only attestation
+│   ├── r3-reporting-integration.md       # R3.6 offline R3 reporting and integration bridge
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
 │   └── mx-linux-v0.3-validation.md
