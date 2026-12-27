@@ -33,6 +33,7 @@
 24. [R2.4 trust-aware analysis APIs and downstream gating addendum](#24-r24-trust-aware-analysis-apis-and-downstream-gating-addendum)
 25. [R2.5 transport-neutral canonical telemetry evaluation addendum](#25-r25-transport-neutral-canonical-telemetry-evaluation-addendum)
 26. [R2.6 integration boundary hardening addendum](#26-r26-integration-boundary-hardening-addendum)
+27. [R2.7 final architecture audit and closure addendum](#27-r27-final-architecture-audit-and-closure-addendum)
 
 ---
 
@@ -1165,3 +1166,32 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - Full unittest suite: **517 tests, OK (1 skipped)**, genuine Python process exit **0**.
 - `py_compile` on changed Python files: exit **0**; `git diff --check`: exit **0**.
 - Static audit: no forbidden live-host/control/subprocess/network imports or calls in changed fixture paths; Phase 2 USB gate unchanged; bridge calls `analyze_trust_aware_report` with no legacy `analyze_report` fallback; pipeline uses trust-aware wrappers. No Phase 1–6 source or existing test changes; no dependencies; no hardware validation or execution claim.
+
+---
+
+## 27. R2.7 Final Architecture Audit and Closure Addendum
+
+> This append-only entry records the R2.7 final audit and R2 closure milestone. Sections 1–26 remain historical and were not rewritten.
+
+### 27.1 Audit result and confirmed defect
+
+- The final audit reviewed R2.0–R2.6 capture/validation, USB Phase 2 adapter and eligibility gate, canonical evaluator, bridge routing, provenance scanning/sanitization, trust-aware Phase 3/5/6 APIs, R1 reporting/serialization, CLI guards, safety flags, legacy compatibility boundaries, and documentation. The architecture is internally consistent within the fixture-only/read-only boundary; no trust-level, transport-support, live-acquisition, hardware-validation, execution, or legacy power-control expansion was found or added.
+- One remaining defect was confirmed by source inspection and executable probe: `CanonicalEvaluationResult.to_benchmark_manifest()` copied explicit `environment` and workload description/timestamp metadata without JSON-native/bounded validation. Sets or invalid timestamp values could produce non-JSON manifests and direct serialization failures; non-finite/deep/oversized metadata could bypass declared metadata bounds.
+- Minimal fix: `to_benchmark_manifest()` validates explicit environment metadata through R2.1 `_validate_metadata_value` (JSON-native, finite, depth/node/string/key bounds) and validates optional workload description/timestamp metadata before emitting the manifest; failures raise `ValueError`. Existing valid fixture metadata remains accepted and no new trust/transport/execution capability was added.
+- Added `tests/test_r2_architecture_closure.py` (4 focused tests) covering canonical metadata bounds, final USB/platform/unsupported/kernel trust and flag invariants, closure documentation/project-structure consistency, and static integration/reporting/CLI/Phase 2 USB-gate boundaries.
+- Added `docs/r2-architecture-closure.md`; appended R2.7 status and TOC; updated README current test/status statements and `project_structure.txt` without rewriting historical milestone entries. Historical R2.1-era documentation statements superseded by R2.4–R2.6 trust-aware routing are reconciled in the closure document.
+
+### 27.2 Remaining limitations and closure decision
+
+- R2 remains strictly fixture-only: no live acquisition, host/hardware access, hardware validation, trusted host attestation, execution, transport-support expansion, or R3 work exists. Legacy direct Phase 1–6 APIs remain compatibility-only/metadata-trusting; integration and reporting paths use trust-aware APIs.
+- All seven safety flags remain consistent where exposed: `hardware_observed=False`, `hardware_validated=False`, `host_access_performed=False`, `trusted_host_observation=False`, `read_only=True`, `advisory_only=True`, `execution_performed=False`.
+- **R2 closure decision:** R2 is closed as a fixture-only, read-only integration/canonical/provenance/trust/reporting architecture. Any future live acquisition milestone requires the separately reviewed prerequisites in `docs/r2-architecture-closure.md` §8 and is out of scope for R2.
+
+### 27.3 Verification
+
+- Focused R2.7 tests: **4 tests, OK**, exit **0**.
+- Combined focused R2.7 + R2.1–R2.6/R1 tests (`test_r2_architecture_closure`, `test_capture_bundle`, `test_canonical_evaluation`, `test_provenance_trust_boundary`, `test_trust_aware_analysis`, `test_reporting`, `test_integration_boundary_hardening`): **132 tests, OK**, exit **0**; focused R2.6 suite remains **15 tests, OK**.
+- Phase 2/4 regression (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**; Phase 2/4 source unchanged and USB eligibility gate verified statically.
+- Full unittest suite: **521 tests, OK (1 skipped)**, genuine Python process exit **0**.
+- `py_compile` on changed Python files: exit **0**; `git diff --check`: exit **0**; staged secret audit: **0 findings**.
+- Static audits: no forbidden live-host/control/subprocess/network imports or calls in R2 integration/reporting/CLI paths; no legacy `analyze_report` fallback in bridge; canonical evaluator contains no Phase 2 USB-gate calls; pipeline uses trust-aware wrappers; documentation/project-structure consistency tests pass. No Phase 1–6 source changes; no dependencies; no hardware validation or execution claim.

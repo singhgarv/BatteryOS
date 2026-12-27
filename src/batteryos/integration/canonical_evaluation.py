@@ -27,7 +27,10 @@ from batteryos.integration.models import (
     CaptureSource,
     json_native,
 )
-from batteryos.integration.validation import validate_capture_bundle
+from batteryos.integration.validation import (
+    _validate_metadata_value,
+    validate_capture_bundle,
+)
 from batteryos.reporting.provenance_trust import (
     build_external_trust_summary,
     forbidden_claim_findings,
@@ -297,19 +300,52 @@ class CanonicalEvaluationResult:
             if not isinstance(name, str) or not name.strip():
                 raise ValueError("workload must include a non-empty name")
             description = workload.get("description")
-            if description is not None and not isinstance(description, str):
-                raise ValueError("workload.description must be a string when supplied")
+            if description is not None:
+                if not isinstance(description, str):
+                    raise ValueError(
+                        "workload.description must be a string when supplied"
+                    )
+                description_issues: list[TelemetryIssue] = []
+                _validate_metadata_value(
+                    description,
+                    path="workload.description",
+                    issues=description_issues,
+                    depth=0,
+                    state={"nodes": 0},
+                )
+                if description_issues:
+                    raise ValueError(
+                        "workload.description must be bounded JSON-native metadata"
+                    )
             try:
                 workload_value = describe_workload(name, description)
             except ValueError as error:
                 raise ValueError(str(error)) from error
             for timestamp_key in ("start_timestamp", "end_timestamp"):
                 if timestamp_key in workload:
-                    workload_value[timestamp_key] = copy.deepcopy(
-                        workload.get(timestamp_key)
+                    raw_timestamp = workload.get(timestamp_key)
+                    if raw_timestamp is not None and not isinstance(
+                        raw_timestamp, str
+                    ):
+                        raise ValueError(
+                            f"workload.{timestamp_key} must be an ISO-8601 string or null"
+                        )
+                    timestamp_issues: list[TelemetryIssue] = []
+                    validated_timestamp = _validate_metadata_value(
+                        raw_timestamp,
+                        path=f"workload.{timestamp_key}",
+                        issues=timestamp_issues,
+                        depth=0,
+                        state={"nodes": 0},
                     )
+                    if timestamp_issues:
+                        raise ValueError(
+                            f"workload.{timestamp_key} must be bounded JSON-native metadata"
+                        )
+                    workload_value[timestamp_key] = validated_timestamp
         else:
             raise ValueError("workload must be a workload name string or object")
+        validated_environment: dict[str, Any] | None = None
         if environment is not None:
             if not isinstance(environment, Mapping):
                 raise ValueError("environment must be a mapping when supplied")
@@ -319,6 +355,22 @@ class CanonicalEvaluationResult:
             if forbidden_claim_findings(environment_findings):
                 raise ValueError(
                     "environment metadata must not contain host-observation, attestation, or hardware-validation claims"
+                )
+            environment_issues: list[TelemetryIssue] = []
+            validated_environment = _validate_metadata_value(
+                environment,
+                path="environment",
+                issues=environment_issues,
+                depth=0,
+                state={"nodes": 0},
+            )
+            if environment_issues:
+                details = "; ".join(
+                    f"{issue.path}: {issue.message}"
+                    for issue in environment_issues[:5]
+                )
+                raise ValueError(
+                    f"environment metadata must be JSON-native and bounded: {details}"
                 )
         candidates = [
             source
@@ -431,8 +483,8 @@ class CanonicalEvaluationResult:
             "configuration": configuration,
             "data_errors": data_errors,
         }
-        if environment is not None:
-            manifest["environment"] = copy.deepcopy(dict(environment))
+        if validated_environment is not None:
+            manifest["environment"] = copy.deepcopy(validated_environment)
         return manifest
 
     def to_dict(self) -> dict[str, Any]:

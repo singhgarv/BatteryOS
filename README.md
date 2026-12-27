@@ -40,9 +40,9 @@ The development phases used in the documentation (`P1`–`P8`) are separate from
 | P7 — Controlled execution layer | Not implemented | — | No execution adapters or rollback |
 | P8 — Hardware validation / production readiness | Not performed | — | Checklist/script only |
 
-Full test suite: **419 tests, 418 passed, 1 skipped**, genuine Python process exit code **0** (Windows development host; the skipped test is symlink creation in Phase 4). Phase 2–6 libraries are **not yet integrated into `battery-d`/`batteryctl`** and have no daemon entry points; they are library APIs exercised by tests with synthetic fixtures. R1 adds a standalone fixture-first composition layer (`batteryos.reporting` / `battery-report`) that reads only explicit JSON evidence and performs no execution; R1.1 hardens its input/configuration validation, CLI error semantics and packaging checks.
+Full test suite at R2.7 closure: **521 tests, 520 passed, 1 skipped**, genuine Python process exit code **0** (Windows development host; the skipped test is symlink creation in Phase 4). Phase 2–6 libraries are **not yet integrated into `battery-d`/`batteryctl`** and have no daemon entry points; they are library APIs exercised by tests with synthetic fixtures. R1 adds a standalone fixture-first composition layer (`batteryos.reporting` / `battery-report`) that reads only explicit JSON evidence and performs no execution; R1.1 hardens its input/configuration validation, CLI error semantics and packaging checks. R2.0–R2.7 add and close the fixture-only capture, canonical telemetry, provenance-trust, trust-aware analysis, reporting, and CLI architecture; no live acquisition or hardware validation is implemented. See [docs/r2-architecture-closure.md](docs/r2-architecture-closure.md).
 
-**Local preservation:** the six Phase 2–6 preservation commits (`510c35a`, `1cbeaf9`, `867a88b`, `cbec250`, `954e131`, `4ce9203`) are local commits on `main`, **not pushed** to `origin/main` (which remains at `04f1551`).
+**Repository state:** the six Phase 2–6 preservation commits (`510c35a`, `1cbeaf9`, `867a88b`, `cbec250`, `954e131`, `4ce9203`) and the R2.0–R2.7 integration milestones are on `main` and synchronized with `origin/main` (`https://github.com/singhgarv/BatteryOS`). R2 is closed as fixture-only; live acquisition, hardware validation, and R3 remain unimplemented.
 
 ### Telemetry and event schema
 
@@ -239,6 +239,10 @@ R2.5 adds a fixture-only canonical telemetry evaluator that validates R2.1 captu
 
 R2.6 adversarially tests and hardens the fixture-only integration path across capture validation, Phase 2 USB adaptation, canonical evaluation, the report bridge, provenance trust scanning/sanitization, trust-aware analysis, reporting, serialization, and both fixture CLIs. Confirmed fixes include key/dataclass `kernel_reported` claim detection and quarantine, full-payload forbidden-claim checks, report-metadata validation, canonical capture-status propagation, deep read-only nested result models, normalized/claim-checked canonical manifest metadata, and traversal-resistant protected-path guards for `battery-capture` and `battery-report`. USB and platform/ACPI fixture workflows remain supported; unsupported transports remain deferred/no-support-claimed, and all safety flags remain invariant. See [docs/integration-boundary-hardening.md](docs/integration-boundary-hardening.md). No live acquisition, host/hardware access, dependency, Phase 2 USB-gate change, transport-support expansion, execution, or hardware-validation claim was added.
 
+## R2 Architecture Closure (R2.7)
+
+R2.7 completes the final audit of R2.0–R2.6 and closes R2 as a fixture-only, read-only integration, canonical telemetry, provenance/trust, reporting, and CLI architecture. The audit confirmed one remaining metadata defect: canonical `to_benchmark_manifest()` now validates explicit environment/workload metadata as JSON-native and bounded before producing a manifest. All USB, platform/ACPI, partial/unavailable/invalid, provenance, serialization, immutability, CLI, and trust-aware workflows remain covered by regression tests. See [docs/r2-architecture-closure.md](docs/r2-architecture-closure.md). No live acquisition, host/hardware access, dependency, Phase 2 USB-gate change, transport-support expansion, execution, hardware validation, or R3 work was added.
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
@@ -264,7 +268,7 @@ The eight-item list below is the original high-level roadmap. It is not the same
 
 ## Legacy Prototype
 
-The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 419-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
+The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 521-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
 
 The legacy prototype contains **state-changing commands that are not part of, and are not gated by, the Phase 6 advisory policy engine**:
 

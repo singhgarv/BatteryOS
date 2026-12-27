@@ -1,7 +1,7 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.6. Phase 2-6 are preserved in local commits on main (not pushed).
+# Reconciled through R2.7. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
-# R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries.
+# R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -109,7 +109,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 28 unittest files, 517 tests total (1 skipped on Windows)
+├── tests/                                # 29 unittest files, 521 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -123,6 +123,7 @@ GBat/
 │   ├── test_trust_aware_analysis.py      # R2.4 trust-aware API/gating/bypass tests
 │   ├── test_canonical_evaluation.py      # R2.5 canonical transport-neutral evaluation tests
 │   ├── test_integration_boundary_hardening.py # R2.6 end-to-end boundary/adversarial tests
+│   ├── test_r2_architecture_closure.py   # R2.7 final architecture audit/closure tests
 │   ├── test_apps.py
 │   ├── test_battery_sensor.py
 │   ├── test_batteryos_telemetry.py
@@ -152,6 +153,7 @@ GBat/
 │   ├── linux-read-only-integration-design.md # R2.0 read-only Linux integration design/safety contract
 │   ├── transport-neutral-telemetry-architecture.md # R2.2 transport-neutral architecture/compatibility review
 │   ├── transport-neutral-telemetry-evaluation.md # R2.5 canonical evaluation boundary/transport separation
+│   ├── r2-architecture-closure.md        # R2.7 final R2 architecture audit/closure summary
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
 │   └── mx-linux-v0.3-validation.md
