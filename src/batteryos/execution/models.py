@@ -303,6 +303,18 @@ class ExecutionAuthorization:
     request_digest: str
     plan_id: str
     plan_digest: str
+    report_id: str | None = None
+    report_digest: str | None = None
+    evidence_bundle_id: str | None = None
+    evidence_digest: str | None = None
+    readiness_assessment_id: str | None = None
+    readiness_assessment_digest: str | None = None
+    policy_request_id: str | None = None
+    policy_id: str | None = None
+    policy_version: int | None = None
+    issued_at: str | None = None
+    clock_assumption: str = r.AUTHORIZATION_CLOCK_ASSUMPTION_SIGNED_TRUSTED_TIME
+    authorization_digest: str = ""
     approved_action_ids: tuple[str, ...] = ()
     approved_target_ids: tuple[str, ...] = ()
     approved_scopes: tuple[str, ...] = ()
@@ -352,6 +364,18 @@ class ExecutionAuthorization:
             "request_digest": self.request_digest,
             "plan_id": self.plan_id,
             "plan_digest": self.plan_digest,
+            "report_id": self.report_id,
+            "report_digest": self.report_digest,
+            "evidence_bundle_id": self.evidence_bundle_id,
+            "evidence_digest": self.evidence_digest,
+            "readiness_assessment_id": self.readiness_assessment_id,
+            "readiness_assessment_digest": self.readiness_assessment_digest,
+            "policy_request_id": self.policy_request_id,
+            "policy_id": self.policy_id,
+            "policy_version": self.policy_version,
+            "issued_at": self.issued_at,
+            "clock_assumption": self.clock_assumption,
+            "authorization_digest": self.authorization_digest,
             "approved_action_ids": list(self.approved_action_ids),
             "approved_target_ids": list(self.approved_target_ids),
             "approved_scopes": list(self.approved_scopes),
@@ -861,6 +885,14 @@ class ExecutionArchitectureInput:
     execution_plan: Any = None
     execution_authorization: Any = None
     evaluation_time: str | None = None
+    acquisition_session: Any = None
+    session_result: Any = None
+    policy: Any = None
+    allowlist: Any = None
+    approval: Any = None
+    trust_store: Any = None
+    provenance_envelopes: tuple[Any, ...] = ()
+    trusted_time: Any = None
     metadata: dict[str, Any] = field(default_factory=dict)
     simulated: bool = field(default=True, init=False)
     offline_only: bool = field(default=True, init=False)
@@ -878,6 +910,12 @@ class ExecutionArchitectureInput:
     real_execution_available: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
+        envelopes = self.provenance_envelopes
+        object.__setattr__(
+            self,
+            "provenance_envelopes",
+            tuple(envelopes) if isinstance(envelopes, (list, tuple)) else (),
+        )
         object.__setattr__(self, "metadata", _freeze_metadata(self.metadata))
 
     def to_dict(self) -> dict[str, Any]:
@@ -901,6 +939,16 @@ class ExecutionArchitectureInput:
             "execution_plan": payload(self.execution_plan),
             "execution_authorization": payload(self.execution_authorization),
             "evaluation_time": self.evaluation_time,
+            "acquisition_session": payload(self.acquisition_session),
+            "session_result": payload(self.session_result),
+            "policy": payload(self.policy),
+            "allowlist": payload(self.allowlist),
+            "approval": payload(self.approval),
+            "trust_store_configured": self.trust_store is not None,
+            "provenance_envelopes": [
+                payload(envelope) for envelope in self.provenance_envelopes
+            ],
+            "trusted_time": payload(self.trusted_time),
             "metadata": _copy(self.metadata),
             **_fixed_flags_json(self),
         }

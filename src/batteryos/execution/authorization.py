@@ -11,6 +11,15 @@ from batteryos.execution.models import (
     ExecutionRequest,
 )
 from batteryos.telemetry.linux_validation.model import TelemetryIssue
+from batteryos.trust.models import (
+    TRUST_REASON_AUTH_EXPIRED,
+    TRUST_REASON_AUTH_REQUEST_REUSE,
+    TRUST_REASON_AUTH_REVOKED,
+    TRUST_REASON_AUTH_TIME_INCONSISTENT,
+    TRUST_REASON_AUTH_TIME_MISSING,
+    TRUST_REASON_AUTH_UPSTREAM_MISMATCH,
+)
+from batteryos.trust.provenance import verify_trusted_time
 
 
 @dataclass(frozen=True)
@@ -32,6 +41,8 @@ def evaluate_execution_authorization(
     plan: Any,
     *,
     evaluation_time: str | None,
+    trust_store: Any = None,
+    trusted_time: Any = None,
 ) -> AuthorizationEvaluation:
     if not isinstance(authorization, ExecutionAuthorization):
         return AuthorizationEvaluation(
@@ -58,12 +69,33 @@ def evaluate_execution_authorization(
 
     if authorization.request_id != request.request_id:
         binding_mismatch("approval.request_id_mismatch", "execution_authorization.request_id", "authorization must bind exact request_id")
+        reasons.append(TRUST_REASON_AUTH_REQUEST_REUSE)
     if authorization.request_digest != request.request_digest:
         binding_mismatch("approval.request_digest_mismatch", "execution_authorization.request_digest", "authorization must bind exact request_digest")
+        reasons.append(TRUST_REASON_AUTH_REQUEST_REUSE)
     if authorization.plan_id != plan.plan_id:
         binding_mismatch("approval.plan_id_mismatch", "execution_authorization.plan_id", "authorization must bind exact plan_id")
     if authorization.plan_digest != plan.plan_digest:
         binding_mismatch("approval.plan_digest_mismatch", "execution_authorization.plan_digest", "authorization must bind exact plan_digest")
+    upstream_checks = (
+        ("report_id", request.report_id, authorization.report_id),
+        ("report_digest", request.report_digest, authorization.report_digest),
+        ("evidence_bundle_id", request.evidence_bundle_id, authorization.evidence_bundle_id),
+        ("evidence_digest", request.evidence_digest, authorization.evidence_digest),
+        ("readiness_assessment_id", request.readiness_assessment_id, authorization.readiness_assessment_id),
+        ("readiness_assessment_digest", request.readiness_assessment_digest, authorization.readiness_assessment_digest),
+        ("policy_request_id", request.policy_request_id, authorization.policy_request_id),
+        ("policy_id", request.policy_id, authorization.policy_id),
+        ("policy_version", request.policy_version, authorization.policy_version),
+    )
+    for name, expected, actual in upstream_checks:
+        if actual != expected:
+            binding_mismatch(
+                "approval.upstream_mismatch",
+                f"execution_authorization.{name}",
+                f"authorization {name} must match request upstream binding",
+            )
+            reasons.append(TRUST_REASON_AUTH_UPSTREAM_MISMATCH)
     if tuple(authorization.approved_action_ids) != (plan.action_id,):
         binding_mismatch("approval.action_scope_mismatch", "execution_authorization.approved_action_ids", "authorization must approve exactly the plan action")
     if tuple(authorization.approved_target_ids) != (plan.target_id,):
@@ -75,13 +107,25 @@ def evaluate_execution_authorization(
     elif authorization.max_actions < plan.max_actions:
         binding_mismatch("approval.action_limit_exceeded", "execution_authorization.max_actions", "authorization limit is below plan max_actions")
 
+    trusted_time_result = verify_trusted_time(
+        trusted_time,
+        trust_store=trust_store,
+        expected_evaluation_time=evaluation_time,
+    )
+    if not trusted_time_result.valid:
+        failures.append(r.FAILURE_PRECONDITION_FAILED)
+        reasons.extend(trusted_time_result.reason_codes or ("v03.trusted_time.missing",))
+        issues.extend(trusted_time_result.issues)
+
     if authorization.revoked or authorization.status == r.APPROVAL_REVOKED:
         failures.append(r.FAILURE_APPROVAL_REVOKED)
         reasons.append("approval.revoked")
+        reasons.append(TRUST_REASON_AUTH_REVOKED)
         issues.append(_issue("approval.revoked", "execution_authorization.status", "authorization is revoked"))
     elif authorization.status == r.APPROVAL_EXPIRED:
         failures.append(r.FAILURE_APPROVAL_EXPIRED)
         reasons.append("approval.expired")
+        reasons.append(TRUST_REASON_AUTH_EXPIRED)
         issues.append(_issue("approval.expired", "execution_authorization.status", "authorization status is expired"))
     elif authorization.status == r.APPROVAL_DENIED:
         failures.append(r.FAILURE_APPROVAL_DENIED)
@@ -110,21 +154,62 @@ def evaluate_execution_authorization(
             reasons.append("approval.evaluation_time_invalid")
             issues.append(_issue("approval.evaluation_time_invalid", "evaluation_time", "evaluation_time must be timezone-aware ISO-8601"))
         else:
+            issued_at = _timestamp_moment(authorization.issued_at) if authorization.issued_at else None
             valid_from = _timestamp_moment(authorization.valid_from) if authorization.valid_from else None
             expires_at = _timestamp_moment(authorization.expires_at) if authorization.expires_at else None
-            if valid_from is not None and moment < valid_from:
-                failures.append(r.FAILURE_APPROVAL_PENDING)
-                reasons.append("approval.not_yet_valid")
-                issues.append(_issue("approval.not_yet_valid", "execution_authorization.valid_from", "authorization is not yet valid at evaluation time"))
-            if expires_at is not None and moment > expires_at:
-                failures.append(r.FAILURE_APPROVAL_EXPIRED)
-                reasons.append("approval.expired")
-                issues.append(_issue("approval.expired", "execution_authorization.expires_at", "authorization is expired at evaluation time"))
-    passed = not failures
+            if issued_at is None or valid_from is None or expires_at is None:
+                failures.append(r.FAILURE_APPROVAL_MISMATCH)
+                reasons.append(TRUST_REASON_AUTH_TIME_MISSING)
+                issues.append(
+                    _issue(
+                        "approval.time_missing",
+                        "execution_authorization.validity",
+                        "issued_at, valid_from and expires_at are required for approved authorization",
+                    )
+                )
+            else:
+                if valid_from < issued_at or expires_at < valid_from:
+                    failures.append(r.FAILURE_APPROVAL_MISMATCH)
+                    reasons.append(TRUST_REASON_AUTH_TIME_INCONSISTENT)
+                    issues.append(
+                        _issue(
+                            "approval.time_inconsistent",
+                            "execution_authorization.validity",
+                            "authorization issued_at/valid_from/expires_at ordering is inconsistent",
+                        )
+                    )
+                if moment < issued_at:
+                    failures.append(r.FAILURE_APPROVAL_PENDING)
+                    reasons.append("approval.future_dated")
+                    reasons.append(TRUST_REASON_AUTH_TIME_INCONSISTENT)
+                    issues.append(
+                        _issue(
+                            "approval.future_dated",
+                            "execution_authorization.issued_at",
+                            "authorization issued_at is in the future",
+                        )
+                    )
+                if moment < valid_from:
+                    failures.append(r.FAILURE_APPROVAL_PENDING)
+                    reasons.append("approval.not_yet_valid")
+                    issues.append(_issue("approval.not_yet_valid", "execution_authorization.valid_from", "authorization is not yet valid at evaluation time"))
+                if moment > expires_at:
+                    failures.append(r.FAILURE_APPROVAL_EXPIRED)
+                    reasons.append("approval.expired")
+                    reasons.append(TRUST_REASON_AUTH_EXPIRED)
+                    issues.append(_issue("approval.expired", "execution_authorization.expires_at", "authorization is expired at evaluation time"))
+    passed = not failures and trusted_time_result.valid
     return AuthorizationEvaluation(
         passed,
         tuple(dict.fromkeys(failures)),
         tuple(dict.fromkeys(reasons)),
         tuple(issues),
-        {"authorization_id": authorization.authorization_id, "status": authorization.status},
+        {
+            "authorization_id": authorization.authorization_id,
+            "authorization_digest": authorization.authorization_digest,
+            "status": authorization.status,
+            "trusted_time_verified": trusted_time_result.valid,
+            "trusted_time_source": trusted_time_result.trusted_time_source,
+            "clock_assumption": authorization.clock_assumption,
+        },
     )

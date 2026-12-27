@@ -757,3 +757,31 @@ Per the task restrictions, no application source, test, dependency or configurat
 No live acquisition, real execution backend, hardware, USB, `/sys`, `/proc`, `/dev`, network, privileged, deployment, system-configuration or real power-management action was performed or enabled by V0.2. R4.0 remains simulation-only with `real_execution_available=False`.
 
 *End of V0.1 review and V0.2 addendum.*
+
+---
+
+## V0.3 Addendum — Trust Chain and Authorization Integrity
+
+- **Addendum date:** 2026-12-28
+- **Addendum baseline:** `a6e8aff5a6b8b70ea52860a85c63b82720a2cf8c` (`Complete V0.2 safety boundary hardening`)
+- **Delivered milestone:** `Complete V0.3 trust chain and authorization integrity` (see `docs/v0.3-trust-chain-authorization-integrity.md`)
+- **Preservation:** Appended only. The V0.1 findings and V0.2 addendum above are preserved unchanged.
+
+### V0.3 changes
+
+1. **H-2 authenticated software provenance implemented.** Added `batteryos.trust` with canonical signature envelopes, independently configured `TrustedKeyStore`, trusted key identity/status/validity checks, HMAC-SHA-256 synthetic signer/verifier abstraction, evidence bundle provenance and signed trusted-time records. Unknown, untrusted, revoked, malformed, modified, mismatched and missing-key cases fail closed. Envelope content never supplies trusted key material; checks separate SHA-256 integrity, software signature authenticity and authorization (`authorization_granted=False`).
+2. **H-3 and M-2 independent readiness recomputation implemented.** R4.0 now builds `ValidationReadinessInput` from the actual supplied R3.1–R3.6 artifacts, invokes the real R3.7 `assess_validation_readiness()` logic, validates the recomputed assessment and compares outcome, ready flag, digest, requirement/traceability content, identifiers and safety flags with the caller-provided assessment. Forged, stale, incomplete, report/evidence/session-mismatched and missing-artifact cases fail closed.
+3. **H-5 explicit host authorization contract implemented.** Added `HostAccessAuthorization` and independent verifier binding request, operation/scope, policy identity/version, verified approval identity, evidence/readiness identities, validity interval, revocation and signed time source. The legacy Phase 4 `AcquisitionPolicy.host_access_approved()` now always returns false; caller booleans cannot authorize host access and no live host path is enabled.
+4. **M-1 and M-5 strengthened execution authorization and temporal binding.** `ExecutionAuthorization` now binds canonical content digest, request/plan/report/evidence/readiness/policy identities, issuance/validity/expiry fields and `signed_trusted_time_required` clock assumption. R4.0 rejects modified/resealed mismatches, request reuse, upstream mismatch, future-dated/inconsistent records, expired/revoked approvals, and missing/tampered/mismatched signed trusted-time evidence.
+5. **Documentation and regression coverage added.** Added `docs/v0.3-trust-chain-authorization-integrity.md`, appended this addendum, updated README/status/structure references, added `tests/v03_trust_support.py`, `tests/test_v03_trust_provenance.py` and `tests/test_v03_readiness_authorization.py`, and extended the R4 test fixture with synthetic trust anchors, signed provenance, signed time and upstream artifacts. Local Windows verification: 31 V0.3 focused tests, 102 R2 tests, 87 R3.1–R4.0 tests, 19 V0.2 quarantine/import-boundary tests and 659 full-suite tests passed with genuine exit code 0 (one existing Windows symlink skip); compilation, static audits, `git diff --check`, documentation consistency and secret audits passed.
+
+### Finding status after V0.3
+
+- **Closed at offline software boundary:** H-2 (synthetic/independent trust-anchor verification; production key custody unavailable), H-3, H-5, M-1, M-2, M-5 and M-3.
+- **Previously quarantined at software boundary:** H-1 from V0.2; unchanged.
+- **Partially addressed / execution pending:** M-4 (Linux CI workflow exists but has not run), L-7 (CI added; LICENSE/lint/type/real Linux run remain absent).
+- **Unresolved and unchanged:** H-4, L-1, L-2, L-3, L-4, L-5, L-6, L-8.
+
+V0.3 uses synthetic deterministic HMAC-SHA-256 keys confined to tests and signed synthetic time records; it does not claim production key custody, trusted wall-clock authority, hardware authenticity, host trust, OS privilege, Linux/hardware validation or real-world authorization. No live acquisition, real execution backend, hardware, USB, `/sys`, `/proc`, `/dev`, network, privileged, deployment, system-configuration or real power-management action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.
+
+*End of V0.1 review, V0.2 addendum and V0.3 addendum.*

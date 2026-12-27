@@ -106,6 +106,7 @@ from batteryos.execution import (
     execution_request_to_json,
     is_valid_transition,
     run_simulated_execution,
+    seal_execution_authorization,
     seal_execution_plan,
     seal_execution_request,
     seal_rollback_plan,
@@ -127,6 +128,7 @@ from tests.test_acquisition_simulator_session import (
     make_request,
 )
 from tests.test_validation_readiness import build_readiness_case
+from tests.v03_trust_support import build_execution_provenance
 
 CORE_FLAGS = (
     ("hardware_observed", False),
@@ -239,6 +241,14 @@ def build_execution_case(
     }
     auth_kwargs.update(authorization_overrides or {})
     authorization = build_execution_authorization(request, plan, **auth_kwargs)
+    provenance = build_execution_provenance(
+        assessment,
+        readiness_built["report"],
+        readiness_built["bundle"],
+        issued_at=NOW,
+        expires_at=LATER,
+    )
+    readiness_input = readiness_built["input"]
     input_value = ExecutionArchitectureInput(
         readiness_assessment=assessment,
         report=readiness_built["report"],
@@ -249,6 +259,14 @@ def build_execution_case(
         execution_plan=plan,
         execution_authorization=authorization,
         evaluation_time=evaluation_time,
+        acquisition_session=readiness_input.acquisition_session,
+        session_result=readiness_input.session_result,
+        policy=readiness_input.policy,
+        allowlist=readiness_input.allowlist,
+        approval=readiness_input.approval,
+        trust_store=provenance["trust_store"],
+        provenance_envelopes=provenance["provenance_envelopes"],
+        trusted_time=provenance["trusted_time"],
         metadata={"simulated": True, "purpose": "r4-test"},
     )
     return {
@@ -259,6 +277,7 @@ def build_execution_case(
         "plan": plan,
         "authorization": authorization,
         "input": input_value,
+        "provenance": provenance,
     }
 
 
@@ -457,8 +476,10 @@ class R40AuthorizationPreconditionTests(unittest.TestCase):
                 "plan_digest_mismatch",
                 dataclasses.replace(
                     base["input"],
-                    execution_authorization=dataclasses.replace(
-                        base["authorization"], plan_digest="0" * 64
+                    execution_authorization=seal_execution_authorization(
+                        dataclasses.replace(
+                            base["authorization"], plan_digest="0" * 64
+                        )
                     ),
                 ),
                 OUTCOME_PRECONDITION_FAILED,
@@ -469,8 +490,10 @@ class R40AuthorizationPreconditionTests(unittest.TestCase):
                 "action_scope_mismatch",
                 dataclasses.replace(
                     base["input"],
-                    execution_authorization=dataclasses.replace(
-                        base["authorization"], approved_action_ids=("other",)
+                    execution_authorization=seal_execution_authorization(
+                        dataclasses.replace(
+                            base["authorization"], approved_action_ids=("other",)
+                        )
                     ),
                 ),
                 OUTCOME_PRECONDITION_FAILED,

@@ -9,6 +9,7 @@ from typing import Any
 from batteryos.execution import reasons as r
 from batteryos.execution.models import (
     ExecutionAuditEvent,
+    ExecutionAuthorization,
     ExecutionPlan,
     ExecutionReport,
     ExecutionRequest,
@@ -88,6 +89,27 @@ def seal_execution_request(request: ExecutionRequest) -> ExecutionRequest:
         request_id=execution_request_id_for_digest(digest),
         request_digest=digest,
     )
+
+
+def execution_authorization_payload(value: Any) -> dict[str, Any]:
+    return _payload(value, ("authorization_digest",))
+
+
+def canonical_execution_authorization_text(value: Any) -> str:
+    return _canonical_text(execution_authorization_payload(value))
+
+
+def compute_execution_authorization_digest(value: Any) -> str:
+    return _digest(execution_authorization_payload(value))
+
+
+def seal_execution_authorization(
+    authorization: ExecutionAuthorization,
+) -> ExecutionAuthorization:
+    if not isinstance(authorization, ExecutionAuthorization):
+        raise TypeError("authorization must be an ExecutionAuthorization")
+    digest = compute_execution_authorization_digest(authorization)
+    return replace(authorization, authorization_digest=digest)
 
 
 def execution_plan_payload(value: Any) -> dict[str, Any]:

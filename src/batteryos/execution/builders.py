@@ -181,12 +181,14 @@ def build_execution_authorization(
     status: str = r.APPROVAL_APPROVED,
     issued_by: str = "synthetic-authority",
     created_at: str | None = None,
+    issued_at: str | None = None,
     valid_from: str | None = None,
     expires_at: str | None = None,
     revoked: bool = False,
     revoked_at: str | None = None,
     revocation_reason: str | None = None,
     max_actions: int | None = None,
+    clock_assumption: str = r.AUTHORIZATION_CLOCK_ASSUMPTION_SIGNED_TRUSTED_TIME,
     metadata: dict[str, Any] | None = None,
 ) -> ExecutionAuthorization:
     if not isinstance(request, ExecutionRequest) or not isinstance(plan, ExecutionPlan):
@@ -194,12 +196,24 @@ def build_execution_authorization(
             ("execution.input_invalid",),
             "request and plan must be execution models",
         )
-    return ExecutionAuthorization(
+    effective_issued_at = issued_at if issued_at is not None else created_at
+    authorization = ExecutionAuthorization(
         authorization_id=authorization_id,
         request_id=request.request_id,
         request_digest=request.request_digest,
         plan_id=plan.plan_id,
         plan_digest=plan.plan_digest,
+        report_id=request.report_id,
+        report_digest=request.report_digest,
+        evidence_bundle_id=request.evidence_bundle_id,
+        evidence_digest=request.evidence_digest,
+        readiness_assessment_id=request.readiness_assessment_id,
+        readiness_assessment_digest=request.readiness_assessment_digest,
+        policy_request_id=request.policy_request_id,
+        policy_id=request.policy_id,
+        policy_version=request.policy_version,
+        issued_at=effective_issued_at,
+        clock_assumption=clock_assumption,
         approved_action_ids=(plan.action_id,),
         approved_target_ids=(plan.target_id,),
         approved_scopes=(plan.scope,),
@@ -214,6 +228,9 @@ def build_execution_authorization(
         revocation_reason=revocation_reason,
         metadata=metadata or {},
     )
+    from batteryos.execution.canonical import seal_execution_authorization
+
+    return seal_execution_authorization(authorization)
 
 
 def action_definition_or_error(action_id: str) -> ActionDefinition:

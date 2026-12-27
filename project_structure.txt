@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening and V0.3 trust-chain and authorization-integrity hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -12,6 +12,7 @@
 # R3.7 adds the offline validation-readiness and safety-gate package over R3.1-R3.6 synthetic artifacts; no real acquisition, filesystem, host, hardware, authenticity or execution access is implemented, and R4.0 is not started.
 # R4.0 adds the offline architecture-only, simulation-only controlled-execution package; its real execution backend is unavailable/disabled with no enable switch, and no live execution, host, filesystem acquisition, USB, hardware or power-control action exists.
 # V0.2 quarantines legacy state-changing controls, separates read-only backlight telemetry, adds AST R3/R4 import-boundary tests, and adds an Ubuntu/Python software-validation workflow. No live acquisition, hardware access or execution is enabled.
+# V0.3 adds batteryos.trust synthetic-key provenance, signed trusted-time evidence, independent R4.0 readiness recomputation, explicit host-authorization verification and canonical execution-authorization temporal binding. No production key custody, trusted clock, live acquisition or real execution is enabled.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -167,27 +168,35 @@ GBat/
 │       │   ├── serialization.py
 │       │   ├── traceability.py
 │       │   └── validation.py
-│       └── telemetry/
+│       ├── telemetry/
+│       │   ├── __init__.py
+│       │   ├── collector.py              # core daemon uses legacy read-only sensors
+│       │   ├── linux_validation/         # P2 fixture-only validation/normalization
+│       │   │   ├── __init__.py
+│       │   │   ├── acquisition.py
+│       │   │   ├── devices.py
+│       │   │   ├── model.py
+│       │   │   ├── normalize.py
+│       │   │   ├── parser.py
+│       │   │   └── validation.py
+│       │   └── linux_acquisition/        # P4 read-only backend, live gate disabled
+│       │       ├── __init__.py
+│       │       ├── acquisition.py
+│       │       ├── attributes.py
+│       │       ├── config.py             # V0.3 boolean gate always false
+│       │       ├── conversion.py
+│       │       ├── mapping.py
+│       │       ├── records.py
+│       │       └── timestamps.py
+│       └── trust/                        # V0.3 synthetic-key provenance, time, host auth and readiness recomputation
 │           ├── __init__.py
-│           ├── collector.py              # core daemon uses legacy read-only sensors
-│           ├── linux_validation/         # P2 fixture-only validation/normalization
-│           │   ├── __init__.py
-│           │   ├── acquisition.py
-│           │   ├── devices.py
-│           │   ├── model.py
-│           │   ├── normalize.py
-│           │   ├── parser.py
-│           │   └── validation.py
-│           └── linux_acquisition/        # P4 read-only backend, live gate disabled
-│               ├── __init__.py
-│               ├── acquisition.py
-│               ├── attributes.py
-│               ├── config.py
-│               ├── conversion.py
-│               ├── mapping.py
-│               ├── records.py
-│               └── timestamps.py
-├── tests/                                # 39 unittest files, 628 tests total (1 skipped on Windows)
+│           ├── canonical.py
+│           ├── host_authorization.py
+│           ├── models.py
+│           ├── provenance.py
+│           ├── readiness.py
+│           └── signing.py
+├── tests/                                # 41 unittest files, 659 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -226,7 +235,10 @@ GBat/
 │   ├── test_telemetry.py
 │   ├── test_thermal.py
 │   ├── test_v02_import_boundaries.py     # V0.2 AST direct/transitive R3/R4 import-boundary tests
-│   └── test_v02_legacy_quarantine.py     # V0.2 legacy control quarantine/read-only separation tests
+│   ├── test_v02_legacy_quarantine.py     # V0.2 legacy control quarantine/read-only separation tests
+│   ├── test_v03_readiness_authorization.py # V0.3 recomputation, authorization binding and host-contract tests
+│   ├── test_v03_trust_provenance.py      # V0.3 signature, trust-anchor and signed-time tests
+│   └── v03_trust_support.py              # synthetic test-only trust keys and provenance fixtures
 ├── docs/
 │   ├── PROJECT_STATUS_AND_ARCHITECTURE.md
 │   ├── battery-baseline-protocol.md
@@ -254,6 +266,7 @@ GBat/
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
 │   ├── v0.2-safety-boundary-hardening.md # V0.2 quarantine, import-boundary tests, Linux CI and results
+│   ├── v0.3-trust-chain-authorization-integrity.md # V0.3 provenance, recomputation, host/execution authorization
 │   └── mx-linux-v0.3-validation.md
 ├── scripts/
 │   ├── build_ubuntu_live_image.py        # deferred root-required packaging; not runtime

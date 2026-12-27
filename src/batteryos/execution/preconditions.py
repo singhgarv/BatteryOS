@@ -14,6 +14,7 @@ from batteryos.attestation.models import (
     EvidenceBundle,
     EvidenceValidationResult,
 )
+from batteryos.attestation.canonicalization import compute_evidence_digest
 from batteryos.attestation.validation import validate_evidence_bundle
 from batteryos.execution import reasons as r
 from batteryos.execution.authorization import evaluate_execution_authorization
@@ -45,13 +46,26 @@ from batteryos.reporting.r3_models import (
     R3_REPORT_STATUS_VALID,
     R3AcquisitionReport,
 )
+from batteryos.reporting.r3_canonical import compute_r3_report_digest
 from batteryos.reporting.r3_validation import validate_r3_acquisition_report
 from batteryos.telemetry.linux_validation.model import TelemetryIssue
+from batteryos.trust.models import (
+    TRUST_REASON_PROVENANCE_MISSING,
+    TRUST_REASON_READINESS_ARTIFACTS_MISSING,
+    TRUST_REASON_TRUSTED_TIME_MISSING,
+)
+from batteryos.trust.provenance import (
+    locate_provenance_envelope,
+    verify_artifact_provenance,
+    verify_trusted_time,
+)
+from batteryos.trust.readiness import recompute_validation_readiness
 from batteryos.validation_readiness import (
     OUTCOME_READY,
     ValidationReadinessAssessment,
     validate_validation_readiness_assessment,
 )
+from batteryos.validation_readiness.canonical import compute_readiness_digest
 from batteryos.validation_readiness.models import ValidationReadinessValidationResult
 
 
@@ -311,6 +325,117 @@ def _evaluate_core(
             reasons.append("precondition.policy_not_allowed")
             issues.append(_issue("precondition.policy_not_allowed", "policy_decision.decision", "R3.2 policy decision does not allow the proposal"))
 
+    checked.append(r.PRECONDITION_TRUSTED_TIME)
+    trusted_time_result = verify_trusted_time(
+        input_value.trusted_time,
+        trust_store=input_value.trust_store,
+        expected_evaluation_time=input_value.evaluation_time,
+    )
+    trusted_time_valid = trusted_time_result.valid
+    if not trusted_time_valid:
+        failures.append(r.FAILURE_PRECONDITION_FAILED)
+        reasons.extend(
+            trusted_time_result.reason_codes or (TRUST_REASON_TRUSTED_TIME_MISSING,)
+        )
+        issues.extend(trusted_time_result.issues)
+    provenance_evaluation_time = (
+        trusted_time_result.metadata.get("evaluation_time")
+        if trusted_time_valid
+        else input_value.evaluation_time
+    )
+
+    checked.append(r.PRECONDITION_PROVENANCE)
+    if input_value.trust_store is None:
+        failures.append(r.FAILURE_PRECONDITION_FAILED)
+        reasons.append("v03.trust.configuration_missing")
+        issues.append(
+            _issue(
+                "v03.trust.configuration_missing",
+                "trust_store",
+                "independent trust-store configuration is required",
+            )
+        )
+
+    def verify_provenance(
+        *,
+        artifact_kind: str,
+        artifact_id: str | None,
+        artifact_digest: str | None,
+        failure_code: str,
+    ) -> None:
+        if artifact_id is None or artifact_digest is None:
+            return
+        envelope, select_reasons, select_issues = locate_provenance_envelope(
+            input_value.provenance_envelopes,
+            artifact_kind=artifact_kind,
+            artifact_id=artifact_id,
+        )
+        if select_reasons or envelope is None:
+            failures.append(failure_code)
+            reasons.extend(select_reasons or (TRUST_REASON_PROVENANCE_MISSING,))
+            issues.extend(select_issues)
+            return
+        result = verify_artifact_provenance(
+            envelope,
+            artifact_kind=artifact_kind,
+            artifact_id=artifact_id,
+            artifact_digest=artifact_digest,
+            trust_store=input_value.trust_store,
+            evaluation_time=provenance_evaluation_time,
+            trusted_time_source=trusted_time_result.trusted_time_source,
+        )
+        if not result.valid:
+            failures.append(failure_code)
+            reasons.extend(result.reason_codes or (TRUST_REASON_PROVENANCE_MISSING,))
+            issues.extend(result.issues)
+
+    if bundle_model is not None:
+        verify_provenance(
+            artifact_kind="evidence_bundle",
+            artifact_id=bundle_model.bundle_id,
+            artifact_digest=compute_evidence_digest(bundle_model),
+            failure_code=r.FAILURE_EVIDENCE_INVALID,
+        )
+    if report_model is not None:
+        verify_provenance(
+            artifact_kind="r3_acquisition_report",
+            artifact_id=report_model.report_id,
+            artifact_digest=compute_r3_report_digest(report_model),
+            failure_code=r.FAILURE_REPORT_INVALID,
+        )
+    if readiness_model is not None:
+        verify_provenance(
+            artifact_kind="validation_readiness_assessment",
+            artifact_id=readiness_model.assessment_id,
+            artifact_digest=compute_readiness_digest(readiness_model),
+            failure_code=r.FAILURE_READINESS_NOT_READY,
+        )
+
+    checked.append(r.PRECONDITION_READINESS_RECOMPUTATION)
+    recomputation = recompute_validation_readiness(
+        supplied_assessment=readiness_model if readiness_model is not None else readiness_raw,
+        acquisition_session=input_value.acquisition_session,
+        policy=input_value.policy,
+        allowlist=input_value.allowlist,
+        approval=input_value.approval,
+        session_result=input_value.session_result,
+        evidence_bundle=bundle_model if bundle_model is not None else bundle_raw,
+        evidence_validation=(
+            evidence_validation_model
+            if evidence_validation_model is not None
+            else evidence_validation_raw
+        ),
+        report=report_model if report_model is not None else report_raw,
+    )
+    if not recomputation.passed:
+        failures.append(r.FAILURE_READINESS_NOT_READY)
+        if recomputation.metadata.get("missing_artifacts"):
+            reasons.append(TRUST_REASON_READINESS_ARTIFACTS_MISSING)
+        reasons.extend(
+            recomputation.reason_codes or ("v03.readiness.recomputed_mismatch",)
+        )
+        issues.extend(recomputation.issues)
+
     checked.append(r.PRECONDITION_IDENTITY_AGREEMENT)
     identity_issues: list[TelemetryIssue] = []
 
@@ -441,6 +566,8 @@ def _evaluate_core(
             request_model,
             plan_model,
             evaluation_time=input_value.evaluation_time,
+            trust_store=input_value.trust_store,
+            trusted_time=input_value.trusted_time,
         )
         failures.extend(auth_evaluation.failure_classifications)
         reasons.extend(auth_evaluation.reason_codes)
@@ -588,6 +715,12 @@ def _evaluate_core(
             "issue_count": len(deduped_issues),
             "issues_truncated": len(deduped_issues) > len(kept_issues),
             "evaluation_time": input_value.evaluation_time,
+            "trusted_time_source": trusted_time_result.trusted_time_source,
+            "trust_store_configured": input_value.trust_store is not None,
+            "provenance_envelope_count": len(input_value.provenance_envelopes),
+            "readiness_recomputed_digest": recomputation.metadata.get(
+                "recomputed_digest"
+            ),
         },
     )
 

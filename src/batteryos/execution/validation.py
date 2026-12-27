@@ -12,10 +12,12 @@ from batteryos.acquisition_policy.validation import (
 )
 from batteryos.execution import reasons as r
 from batteryos.execution.canonical import (
+    canonical_execution_authorization_text,
     canonical_execution_plan_text,
     canonical_execution_report_text,
     canonical_execution_request_text,
     compute_execution_audit_event_digest,
+    compute_execution_authorization_digest,
     compute_execution_plan_digest,
     compute_execution_report_digest,
     compute_execution_request_digest,
@@ -1098,6 +1100,18 @@ _AUTHORIZATION_KEYS = frozenset(
         "request_digest",
         "plan_id",
         "plan_digest",
+        "report_id",
+        "report_digest",
+        "evidence_bundle_id",
+        "evidence_digest",
+        "readiness_assessment_id",
+        "readiness_assessment_digest",
+        "policy_request_id",
+        "policy_id",
+        "policy_version",
+        "issued_at",
+        "clock_assumption",
+        "authorization_digest",
         "approved_action_ids",
         "approved_target_ids",
         "approved_scopes",
@@ -1152,6 +1166,21 @@ def validate_execution_authorization(
         issues.append(_issue("execution.id_invalid", "authorization.plan_id", "invalid plan id"))
     _digest_value(raw.get("request_digest"), "authorization.request_digest", issues)
     _digest_value(raw.get("plan_digest"), "authorization.plan_digest", issues)
+    for name in (
+        "report_id",
+        "evidence_bundle_id",
+        "readiness_assessment_id",
+        "policy_request_id",
+        "policy_id",
+    ):
+        _identifier(raw.get(name), f"authorization.{name}", issues)
+    for name in (
+        "report_digest",
+        "evidence_digest",
+        "readiness_assessment_digest",
+    ):
+        _digest_value(raw.get(name), f"authorization.{name}", issues)
+    _integer(raw.get("policy_version"), "authorization.policy_version", issues, minimum=1)
     for name in ("approved_action_ids", "approved_target_ids", "approved_scopes"):
         values = _string_list(raw.get(name), f"authorization.{name}", issues, maximum_items=32)
         if len(set(values)) != len(values):
@@ -1163,13 +1192,75 @@ def validate_execution_authorization(
     _string(raw.get("issued_by"), "authorization.issued_by", issues, maximum=128)
 
     created_at = _timestamp_optional(raw.get("created_at"), "authorization.created_at", issues)
+    issued_at = _timestamp_optional(raw.get("issued_at"), "authorization.issued_at", issues)
     valid_from = _timestamp_optional(raw.get("valid_from"), "authorization.valid_from", issues)
     expires_at = _timestamp_optional(raw.get("expires_at"), "authorization.expires_at", issues)
+    if raw.get("clock_assumption") != r.AUTHORIZATION_CLOCK_ASSUMPTION_SIGNED_TRUSTED_TIME:
+        issues.append(
+            _issue(
+                "execution.field_invalid",
+                "authorization.clock_assumption",
+                "clock_assumption must require signed trusted time",
+            )
+        )
+    if issued_at is None:
+        issues.append(
+            _issue(
+                "execution.timestamp_invalid",
+                "authorization.issued_at",
+                "issued_at is required for V0.3 authorization binding",
+            )
+        )
+    if created_at is not None and issued_at is not None:
+        created_moment = _timestamp_moment(created_at)
+        issued_moment = _timestamp_moment(issued_at)
+        if (
+            created_moment is not None
+            and issued_moment is not None
+            and created_moment != issued_moment
+        ):
+            issues.append(
+                _issue(
+                    "execution.timestamp_invalid",
+                    "authorization.issued_at",
+                    "issued_at must agree with created_at when both are present",
+                )
+            )
+    if issued_at is not None and valid_from is not None:
+        issued_moment = _timestamp_moment(issued_at)
+        valid_moment = _timestamp_moment(valid_from)
+        if (
+            issued_moment is not None
+            and valid_moment is not None
+            and valid_moment < issued_moment
+        ):
+            issues.append(
+                _issue(
+                    "execution.timestamp_invalid",
+                    "authorization.valid_from",
+                    "valid_from must not precede issued_at",
+                )
+            )
     if created_at is not None and expires_at is not None:
         created_moment = _timestamp_moment(created_at)
         expires_moment = _timestamp_moment(expires_at)
         if created_moment is not None and expires_moment is not None and expires_moment < created_moment:
             issues.append(_issue("execution.timestamp_invalid", "authorization.expires_at", "expires_at must not precede created_at"))
+    if issued_at is not None and expires_at is not None:
+        issued_moment = _timestamp_moment(issued_at)
+        expires_moment = _timestamp_moment(expires_at)
+        if (
+            issued_moment is not None
+            and expires_moment is not None
+            and expires_moment < issued_moment
+        ):
+            issues.append(
+                _issue(
+                    "execution.timestamp_invalid",
+                    "authorization.expires_at",
+                    "expires_at must not precede issued_at",
+                )
+            )
     if valid_from is not None and expires_at is not None:
         valid_moment = _timestamp_moment(valid_from)
         expires_moment = _timestamp_moment(expires_at)
@@ -1185,12 +1276,58 @@ def validate_execution_authorization(
     if (status == r.APPROVAL_REVOKED) is not bool(revoked):
         issues.append(_issue("execution.field_invalid", "authorization.status", "revoked status and revoked flag must agree"))
     metadata = _metadata(raw.get("metadata"), "authorization.metadata", issues, limits)
+    authorization_digest = _digest_value(
+        raw.get("authorization_digest"),
+        "authorization.authorization_digest",
+        issues,
+    )
+    actual_digest: str | None = None
+    try:
+        actual_digest = compute_execution_authorization_digest(raw)
+        encoded_size = len(canonical_execution_authorization_text(raw).encode("utf-8"))
+    except (TypeError, ValueError, RecursionError):
+        structural = True
+        encoded_size = limits.max_report_bytes + 1
+        issues.append(
+            _issue(
+                "execution.canonicalization_failed",
+                "authorization",
+                "execution authorization cannot be canonicalized",
+            )
+        )
+    if encoded_size > limits.max_report_bytes:
+        issues.append(
+            _issue(
+                "execution.size_limit_exceeded",
+                "authorization",
+                "authorization exceeds configured canonical byte limit",
+            )
+        )
+    tampered = False
+    if (
+        actual_digest is not None
+        and authorization_digest is not None
+        and authorization_digest != actual_digest
+    ):
+        tampered = True
+        issues.append(
+            _issue(
+                "execution.digest_mismatch",
+                "authorization.authorization_digest",
+                "authorization digest mismatch",
+            )
+        )
     resource = any(
-        issue.code in {"execution.metadata_limit_exceeded", "execution.field_too_many", "execution.issue_limit_exceeded"}
+        issue.code in {
+            "execution.metadata_limit_exceeded",
+            "execution.field_too_many",
+            "execution.issue_limit_exceeded",
+            "execution.size_limit_exceeded",
+        }
         for issue in issues
     )
     classification = _classification(
-        issues, forged=forged, structural=structural, tampered=False, resource=resource
+        issues, forged=forged, structural=structural, tampered=tampered, resource=resource
     )
     model = None
     if classification == EXECUTION_VALIDATION_VALID:
@@ -1200,6 +1337,18 @@ def validate_execution_authorization(
             request_digest=raw.get("request_digest"),
             plan_id=plan_id,
             plan_digest=raw.get("plan_digest"),
+            report_id=raw.get("report_id"),
+            report_digest=raw.get("report_digest"),
+            evidence_bundle_id=raw.get("evidence_bundle_id"),
+            evidence_digest=raw.get("evidence_digest"),
+            readiness_assessment_id=raw.get("readiness_assessment_id"),
+            readiness_assessment_digest=raw.get("readiness_assessment_digest"),
+            policy_request_id=raw.get("policy_request_id"),
+            policy_id=raw.get("policy_id"),
+            policy_version=raw.get("policy_version"),
+            issued_at=issued_at,
+            clock_assumption=raw.get("clock_assumption"),
+            authorization_digest=authorization_digest,
             approved_action_ids=tuple(raw.get("approved_action_ids")),
             approved_target_ids=tuple(raw.get("approved_target_ids")),
             approved_scopes=tuple(raw.get("approved_scopes")),

@@ -34,22 +34,22 @@ def is_host_system_path(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class AcquisitionPolicy:
-    """Live-acquisition gate; disabled unless explicitly approved.
+    """Legacy Phase 4 policy view; V0.3 never treats booleans as authorization.
 
-    ``allow_host_device_access`` plus a non-empty ``approval_reference`` are both
-    required before any protected host path (sysfs/procfs/dev/run) is considered.
-    This milestone never supplies such an approval.
+    ``allow_host_device_access`` and ``approval_reference`` remain only for
+    source compatibility. They are never sufficient to authorize host access.
+    A future host pathway must independently verify a V0.3
+    ``HostAccessAuthorization`` contract against a trust store, signed trusted
+    time and a verified approval object. No live host path is enabled.
     """
 
     allow_host_device_access: bool = False
     approval_reference: str | None = None
+    authorization: Any = None
 
     def host_access_approved(self) -> bool:
-        return (
-            self.allow_host_device_access is True
-            and isinstance(self.approval_reference, str)
-            and bool(self.approval_reference.strip())
-        )
+        # Fail closed: caller-supplied booleans cannot independently grant access.
+        return False
 
 
 @dataclass(frozen=True)
