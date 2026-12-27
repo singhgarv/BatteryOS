@@ -259,6 +259,10 @@ R3.2 adds the offline `batteryos.acquisition_policy` package: immutable versione
 
 R3.3 adds the fixture-only `batteryos.acquisition_simulator` package: an in-memory virtual filesystem (directories, files, symlinks, stable node handles/generations, permissions, replacement/removal), a policy-gated deterministic simulated reader, explicit race-condition hooks and containment/no-follow checks, bounded resources/parsing, R3.1 synthetic measurement/session construction and structured untrusted results. It reuses R3.2 evaluation and R3.1 contracts, keeps all seven safety invariants plus `simulated=True`, `real_filesystem_access_performed=False` and `grants_hardware_access=False`, and performs no real filesystem, host, USB, device, hardware or control access. Simulated security is an executable threat-model fixture, not production filesystem security; R3.4+ remains deferred. See [docs/r3-simulated-reader.md](docs/r3-simulated-reader.md).
 
+## Simulated Acquisition Session Orchestrator (R3.4)
+
+R3.4 adds the deterministic fixture-only `batteryos.acquisition_session` package: immutable session request/config/outcome/result models, strict duplicate/conflict/scope validation, sequential orchestration over the R3.3 simulated reader, bounded request/measurement/byte/metadata limits, deterministic cancellation/deadline handling, partial/total/empty session handling, failure isolation, failed-read promotion prevention and validated R3.1 synthetic session construction. It reuses R3.2 policy/approval validation and R3.1 contracts, preserves all seven safety invariants plus `simulated=True`, `offline_only=True`, `real_filesystem_access_performed=False` and `grants_hardware_access=False`, and performs no real acquisition, filesystem, host, USB, device, hardware or control access. R3.5+ remains deferred. See [docs/r3-simulated-acquisition-sessions.md](docs/r3-simulated-acquisition-sessions.md).
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
@@ -284,7 +288,7 @@ The eight-item list below is the original high-level roadmap. It is not the same
 
 ## Legacy Prototype
 
-The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 559-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
+The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 568-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
 
 The legacy prototype contains **state-changing commands that are not part of, and are not gated by, the Phase 6 advisory policy engine**:
 
