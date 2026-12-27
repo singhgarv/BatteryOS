@@ -1,4 +1,4 @@
-name: BatteryOS V0.2 software validation
+name: BatteryOS V0.4 secure acquisition and Linux validation
 
 on:
   push:
@@ -27,10 +27,10 @@ jobs:
       PYTHONPATH: "${{ github.workspace }}/src:${{ github.workspace }}"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -43,15 +43,53 @@ jobs:
           src tests scripts apps boot commands config power sensors settings
           shell system thermal ui legacy_quarantine.py main.py runtime.py
 
-      - name: Run focused V0.2 safety-boundary tests
-        run: >-
-          python -m unittest
-          tests.test_v02_legacy_quarantine
-          tests.test_v02_import_boundaries
-          -v
-
-      - name: Run full unittest suite
-        run: python -m unittest discover -s tests -p "test_*.py"
-
       - name: Check diff whitespace
         run: git diff --check
+
+      - name: Run focused V0.4 secure-acquisition tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          v04
+          tests.test_v04_secure_acquisition
+          tests.test_v04_trust_anchor_management
+
+      - name: Run focused V0.3 trust-chain tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          v03
+          tests.test_v03_trust_provenance
+          tests.test_v03_readiness_authorization
+
+      - name: Run focused V0.2 safety-boundary tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          v02
+          tests.test_v02_legacy_quarantine
+          tests.test_v02_import_boundaries
+
+      - name: Run R2 regression tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          r2
+          tests.test_r2_architecture_closure
+          tests.test_integration_boundary_hardening
+          tests.test_capture_bundle
+          tests.test_canonical_evaluation
+          tests.test_trust_aware_analysis
+          tests.test_provenance_trust_boundary
+
+      - name: Run R3.1-R4.0 regression tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          r3-r4
+          tests.test_acquisition_contract
+          tests.test_acquisition_policy
+          tests.test_acquisition_simulator
+          tests.test_acquisition_simulator_session
+          tests.test_attestation_evidence
+          tests.test_r3_reporting_integration
+          tests.test_validation_readiness
+          tests.test_execution
+
+      - name: Run full unittest suite
+        run: bash .github/scripts/run_unittest.sh full discover

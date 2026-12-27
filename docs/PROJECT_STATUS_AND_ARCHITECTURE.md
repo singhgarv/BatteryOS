@@ -1464,3 +1464,29 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - V0.1 findings closed at the offline software boundary: H-2 (with production trust configuration unavailable), H-3, H-5, M-1, M-2, M-5 and M-3. V0.2 H-1 quarantine remains unchanged. H-4, M-4 Linux CI execution, L-1–L-6/L-8 remain unresolved; L-7 remains partial.
 - Local Windows verification: 31 V0.3 focused tests, 102 R2 regression tests, 87 R3.1–R4.0 regression tests, 19 V0.2 quarantine/import-boundary tests and 659 full-suite tests passed with genuine exit code 0 (one existing Windows symlink skip); compilation, static forbidden-execution/import-boundary, `git diff --check`, documentation-consistency and secret audits passed. Linux CI was not executed from this Windows workspace and no Linux success is claimed.
 - No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network, subprocess, privilege, service, kernel, firmware, bootloader, power-management or system-control action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.
+
+## 38. V0.4 Secure Acquisition Boundary and Linux Validation Addendum
+
+> This append-only entry records the V0.4 secure-acquisition architecture, trust-anchor design, CI execution diagnosis and engineering-hygiene milestone. Sections 1–37 remain historical and were not rewritten. No real filesystem acquisition, `openat`/`fstat`/device/descriptor access, live host inspection, production key custody, live execution or deployment is implemented or enabled.
+
+### 38.1 Implemented offline boundary
+
+- Added package `src/batteryos/acquisition_security/` (`models.py`, `descriptor.py`, `__init__.py`) and registered it in `pyproject.toml`. It implements a pure in-memory descriptor-relative contract with simulated file/directory identity (device/inode/generation/owner/mode/size), open descriptor registration, lexical traversal rejection, mandatory no-follow semantics, containment, path-node identity snapshots, content-digest verification, deterministic race hooks, resource limits, cancellation, descriptor close and failure isolation.
+- Extended `batteryos.acquisition_simulator.virtual_fs` with simulated device ID, inode, owner UID/GID and mode metadata; file/directory replacements allocate new inode generations while preserving existing R3.3 behavior. No real OS filesystem imports/calls are added.
+- Added `docs/v0.4-secure-acquisition-linux-validation.md` with H-4 threat model, proposed Linux/POSIX descriptor-relative architecture (`openat`, `O_NOFOLLOW`, `O_DIRECTORY`, `O_CLOEXEC`, `fstat`, optional `statx`/`openat2`), TOCTOU analysis, platform differences, primitive assumptions/failure/residual-risk table, trust-anchor/key-management design and CI/validation distinction.
+- H-4 is closed only at the offline architecture and simulated-contract boundary. Real filesystem adapter implementation and real-host adversarial validation remain future blocked work.
+- Extended `TrustedKeyStore` with auditable public `store_id`, `version` and `configuration_digest` metadata and verification-result metadata; added tests for version changes, rotation/expiry, unknown/disabled/revoked/compromised keys and no-secret exposure. Production trust remains unavailable/fail-closed and V0.3 verification rules are unchanged; trust-store version is explicitly documented as not cryptographically bound by the existing envelope schema.
+- Added `docs/engineering-hygiene.md` and `docs/licensing.md`: documented Python 3.10–3.14 support, stdlib-only tooling decision, subprocess scope and deferred owner license decision. No production secrets, `LICENSE`, open-source license claim or third-party lint/type dependency stack was added.
+
+### 38.2 CI and verification
+
+- Observed public GitHub Actions runs `52163249438` (V0.2 commit) and `52169670883` (V0.3 commit): Python 3.14 passed; Python 3.10–3.13 `Run full unittest suite` steps failed. Detailed logs were not accessible without authentication; no pass is inferred for those versions.
+- Updated `.github/workflows/software-validation.yml` to V0.4 with Ubuntu Python 3.10–3.14 matrix, compileall, V0.4/V0.3/V0.2 focused tests, R2 regression, R3.1–R4.0 regression, full discovery, `git diff --check`, verbose test output and per-test `::error` annotations. Added `.github/scripts/run_unittest.sh`. The V0.4 push-triggered run ID and all matrix conclusions are recorded in the final delivery report; M-4 remains open until all five jobs pass.
+- Added `tests/test_v04_secure_acquisition.py` and `tests/test_v04_trust_anchor_management.py`. Local Windows verification: 12 V0.4 focused tests, 31 V0.3 tests, 19 V0.2 tests, 102 R2 tests, 87 R3.1–R4.0 tests and 671 full-suite tests passed with genuine exit code 0 (one existing Windows symlink skip); compilation, static forbidden-execution/import-boundary, documentation consistency, secret and diff checks passed. Linux CI is not claimed from local execution.
+
+### 38.3 Status and safety
+
+- H-4: closed at offline architecture/simulated-contract boundary; real filesystem security implementation remains unresolved.
+- M-4: partially addressed; CI workflow expanded and prior failures observed, V0.4 matrix result pending.
+- L-7: partially addressed; hygiene/workflow docs added, license choice remains owner decision and lint/type stack deferred.
+- No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment or real power-management action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.

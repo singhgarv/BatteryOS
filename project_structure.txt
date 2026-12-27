@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening and V0.3 trust-chain and authorization-integrity hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening, V0.3 trust-chain/authorization-integrity hardening and V0.4 secure-acquisition/Linux-validation hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -13,10 +13,12 @@
 # R4.0 adds the offline architecture-only, simulation-only controlled-execution package; its real execution backend is unavailable/disabled with no enable switch, and no live execution, host, filesystem acquisition, USB, hardware or power-control action exists.
 # V0.2 quarantines legacy state-changing controls, separates read-only backlight telemetry, adds AST R3/R4 import-boundary tests, and adds an Ubuntu/Python software-validation workflow. No live acquisition, hardware access or execution is enabled.
 # V0.3 adds batteryos.trust synthetic-key provenance, signed trusted-time evidence, independent R4.0 readiness recomputation, explicit host-authorization verification and canonical execution-authorization temporal binding. No production key custody, trusted clock, live acquisition or real execution is enabled.
+# V0.4 adds batteryos.acquisition_security descriptor-relative secure-acquisition simulation, virtual filesystem identity metadata, trust-anchor/key-management architecture and expanded Linux CI/hygiene docs. No real filesystem/openat/fstat access, production key custody, live acquisition or real execution is enabled.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
-├── .github/workflows/software-validation.yml # V0.2 Ubuntu/Python software tests and static checks
+├── .github/workflows/software-validation.yml # V0.4 Ubuntu/Python software tests and static checks
+├── .github/scripts/run_unittest.sh       # verbose test runner with failing-test annotations
 ├── .gitignore
 ├── README.md
 ├── battery-os-spec.md                    # original concept + 13-phase specification roadmap
@@ -42,6 +44,10 @@ GBat/
 │       │   ├── models.py
 │       │   ├── serialization.py
 │       │   └── validation.py
+│       ├── acquisition_security/         # V0.4 offline descriptor-relative secure-acquisition contract
+│       │   ├── __init__.py
+│       │   ├── descriptor.py
+│       │   └── models.py
 │       ├── acquisition_session/          # R3.4 deterministic fixture-only session orchestrator
 │       │   ├── __init__.py
 │       │   ├── models.py
@@ -196,7 +202,7 @@ GBat/
 │           ├── provenance.py
 │           ├── readiness.py
 │           └── signing.py
-├── tests/                                # 41 unittest files, 659 tests total (1 skipped on Windows)
+├── tests/                                # 43 unittest files, 671 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -238,6 +244,8 @@ GBat/
 │   ├── test_v02_legacy_quarantine.py     # V0.2 legacy control quarantine/read-only separation tests
 │   ├── test_v03_readiness_authorization.py # V0.3 recomputation, authorization binding and host-contract tests
 │   ├── test_v03_trust_provenance.py      # V0.3 signature, trust-anchor and signed-time tests
+│   ├── test_v04_secure_acquisition.py    # V0.4 descriptor identity/TOCTOU/no-follow/resource/cancellation tests
+│   ├── test_v04_trust_anchor_management.py # V0.4 trust-store version/rotation/revocation tests
 │   └── v03_trust_support.py              # synthetic test-only trust keys and provenance fixtures
 ├── docs/
 │   ├── PROJECT_STATUS_AND_ARCHITECTURE.md
@@ -267,6 +275,9 @@ GBat/
 │   ├── linux-telemetry-validation.md
 │   ├── v0.2-safety-boundary-hardening.md # V0.2 quarantine, import-boundary tests, Linux CI and results
 │   ├── v0.3-trust-chain-authorization-integrity.md # V0.3 provenance, recomputation, host/execution authorization
+│   ├── v0.4-secure-acquisition-linux-validation.md # V0.4 H-4 design, trust anchors, CI and hygiene
+│   ├── engineering-hygiene.md            # V0.4 Python support, tooling, subprocess scope and CI policy
+│   ├── licensing.md                      # explicit deferred license decision (no open-source license selected)
 │   └── mx-linux-v0.3-validation.md
 ├── scripts/
 │   ├── build_ubuntu_live_image.py        # deferred root-required packaging; not runtime

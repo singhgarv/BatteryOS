@@ -9,10 +9,12 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class VirtualNodeHandle:
-    """Stable handle for one simulated node generation."""
+    """Stable handle for one simulated node identity and generation."""
 
     node_id: str
     generation: int
+    device_id: str = "virtual-device"
+    inode: int = 0
 
 
 @dataclass
@@ -27,6 +29,11 @@ class VirtualNode:
     permissions: str = "read"
     symlink_target: str | None = None
     removed: bool = False
+    device_id: str = "virtual-device"
+    inode: int = 0
+    owner_uid: int = 0
+    owner_gid: int = 0
+    mode: int = 0o444
 
 
 @dataclass(frozen=True)
@@ -48,18 +55,28 @@ class VirtualFilesystemLimitError(ValueError):
 class VirtualFilesystem:
     """Mutable synthetic tree of directory, regular-file and symlink nodes."""
 
-    def __init__(self, limits: VirtualFilesystemLimits | None = None) -> None:
+    def __init__(
+        self,
+        limits: VirtualFilesystemLimits | None = None,
+        *,
+        device_id: str = "virtual-device",
+    ) -> None:
         self.limits = limits or VirtualFilesystemLimits()
+        self.device_id = device_id
         self.generation = 1
         self.nodes: dict[str, VirtualNode] = {}
         self.root_id = "virtual-root"
+        self._next_id = 1
+        self._next_inode = 1
         self.nodes[self.root_id] = VirtualNode(
             node_id=self.root_id,
             kind="directory",
             name="",
             parent_id=None,
+            device_id=self.device_id,
+            inode=self._new_inode(),
+            mode=0o555,
         )
-        self._next_id = 1
 
     def node_count(self) -> int:
         return sum(1 for node in self.nodes.values() if not node.removed)
@@ -68,6 +85,11 @@ class VirtualFilesystem:
         node_id = f"virtual-node-{self._next_id}"
         self._next_id += 1
         return node_id
+
+    def _new_inode(self) -> int:
+        inode = self._next_inode
+        self._next_inode += 1
+        return inode
 
     def _parent(self, parent_id: str) -> VirtualNode:
         parent = self.nodes.get(parent_id)
@@ -115,7 +137,14 @@ class VirtualFilesystem:
             raise VirtualFilesystemLimitError("virtual file size limit exceeded")
 
     def add_directory(
-        self, parent_id: str, name: str, permissions: str = "read"
+        self,
+        parent_id: str,
+        name: str,
+        permissions: str = "read",
+        *,
+        owner_uid: int = 0,
+        owner_gid: int = 0,
+        mode: int = 0o555,
     ) -> str:
         parent = self._parent(parent_id)
         name = self._name(name)
@@ -130,6 +159,11 @@ class VirtualFilesystem:
             parent_id,
             self.generation,
             permissions=permissions,
+            device_id=self.device_id,
+            inode=self._new_inode(),
+            owner_uid=owner_uid,
+            owner_gid=owner_gid,
+            mode=mode,
         )
         self.nodes[node_id] = node
         parent.children[name] = node_id
@@ -142,6 +176,10 @@ class VirtualFilesystem:
         name: str,
         content: bytes | str,
         permissions: str = "read",
+        *,
+        owner_uid: int = 0,
+        owner_gid: int = 0,
+        mode: int = 0o444,
     ) -> str:
         parent = self._parent(parent_id)
         name = self._name(name)
@@ -161,6 +199,11 @@ class VirtualFilesystem:
             self.generation,
             content=bytes(content),
             permissions=permissions,
+            device_id=self.device_id,
+            inode=self._new_inode(),
+            owner_uid=owner_uid,
+            owner_gid=owner_gid,
+            mode=mode,
         )
         self.nodes[node_id] = node
         parent.children[name] = node_id
@@ -173,6 +216,10 @@ class VirtualFilesystem:
         name: str,
         target: str,
         permissions: str = "read",
+        *,
+        owner_uid: int = 0,
+        owner_gid: int = 0,
+        mode: int = 0o777,
     ) -> str:
         parent = self._parent(parent_id)
         name = self._name(name)
@@ -190,6 +237,11 @@ class VirtualFilesystem:
             self.generation,
             permissions=permissions,
             symlink_target=target,
+            device_id=self.device_id,
+            inode=self._new_inode(),
+            owner_uid=owner_uid,
+            owner_gid=owner_gid,
+            mode=mode,
         )
         self.nodes[node_id] = node
         parent.children[name] = node_id
@@ -204,13 +256,23 @@ class VirtualFilesystem:
         node = self.get_node(node_id)
         if node is None:
             raise KeyError("synthetic node does not exist")
-        return VirtualNodeHandle(node.node_id, node.generation)
+        return VirtualNodeHandle(
+            node.node_id,
+            node.generation,
+            device_id=node.device_id,
+            inode=node.inode,
+        )
 
     def handle_is_current(self, handle: VirtualNodeHandle) -> bool:
         if not isinstance(handle, VirtualNodeHandle):
             return False
         node = self.get_node(handle.node_id)
-        return node is not None and node.generation == handle.generation
+        return (
+            node is not None
+            and node.generation == handle.generation
+            and node.device_id == handle.device_id
+            and node.inode == handle.inode
+        )
 
     def synthetic_path(self, node_id: str) -> str:
         """Return a descriptive virtual path; never an OS-resolved path."""
@@ -304,6 +366,11 @@ class VirtualFilesystem:
             self.generation,
             content=bytes(content),
             permissions=node.permissions,
+            device_id=node.device_id,
+            inode=self._new_inode(),
+            owner_uid=node.owner_uid,
+            owner_gid=node.owner_gid,
+            mode=node.mode,
         )
         self.nodes[replacement.node_id] = replacement
         parent = self.nodes.get(node.parent_id) if node.parent_id else None
@@ -324,6 +391,11 @@ class VirtualFilesystem:
             node.parent_id,
             self.generation,
             permissions=node.permissions,
+            device_id=node.device_id,
+            inode=self._new_inode(),
+            owner_uid=node.owner_uid,
+            owner_gid=node.owner_gid,
+            mode=node.mode,
         )
         self.nodes[replacement.node_id] = replacement
         parent = self.nodes.get(node.parent_id) if node.parent_id else None

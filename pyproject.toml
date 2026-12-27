@@ -22,6 +22,7 @@ packages = [
   "batteryos",
   "batteryos.acquisition_contract",
   "batteryos.acquisition_policy",
+  "batteryos.acquisition_security",
   "batteryos.acquisition_session",
   "batteryos.acquisition_simulator",
   "batteryos.attestation",

@@ -785,3 +785,31 @@ No live acquisition, real execution backend, hardware, USB, `/sys`, `/proc`, `/d
 V0.3 uses synthetic deterministic HMAC-SHA-256 keys confined to tests and signed synthetic time records; it does not claim production key custody, trusted wall-clock authority, hardware authenticity, host trust, OS privilege, Linux/hardware validation or real-world authorization. No live acquisition, real execution backend, hardware, USB, `/sys`, `/proc`, `/dev`, network, privileged, deployment, system-configuration or real power-management action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.
 
 *End of V0.1 review, V0.2 addendum and V0.3 addendum.*
+
+---
+
+## V0.4 Addendum — Secure Acquisition Boundary and Linux Validation
+
+- **Addendum date:** 2026-12-28
+- **Addendum baseline:** `24f0f0e12d07e0a34117bfe3443d1a3d197c5258` (`Complete V0.3 trust chain and authorization integrity`)
+- **Delivered milestone:** `Complete V0.4 secure acquisition and Linux validation` (see `docs/v0.4-secure-acquisition-linux-validation.md`)
+- **Preservation:** Appended only. All V0.1, V0.2 and V0.3 findings/addenda above are preserved unchanged.
+
+### V0.4 changes
+
+1. **H-4 secure filesystem design and offline contract.** Added `batteryos.acquisition_security` with simulated device/inode identity, descriptor registration, descriptor-relative resolution, mandatory no-follow semantics, containment, owner/mode checks, path-node identity snapshots, content-digest verification, deterministic race hooks, resource limits, cancellation and failure isolation. Extended `VirtualFilesystem` identity metadata without real filesystem calls. Added the Linux/POSIX design for `openat`, `O_NOFOLLOW`, `O_DIRECTORY`, `O_CLOEXEC`, `fstat`, optional `statx` mount identity and optional `openat2`, with TOCTOU and platform limitations explicitly documented. H-4 is closed only at the architecture/simulated-contract boundary; no real filesystem security is claimed.
+2. **Trust-anchor/key-management architecture.** Documented HMAC test-only vs asymmetric production recommendations, independently provisioned anchors, private-key isolation/custody, distribution, rotation/revocation/compromise recovery, algorithm agility and trusted time. Added public auditable `TrustedKeyStore` `store_id`/`version`/`configuration_digest` metadata and tests for version changes, rotation/expiry, unknown/disabled/revoked keys and no-secret exposure. Trust-store version is explicitly not cryptographically bound by V0.3 envelope schema; no production trust or secrets are introduced.
+3. **Linux CI execution diagnosis.** Observed public runs `52163249438` (V0.2 commit) and `52169670883` (V0.3 commit): Python 3.14 succeeded, while Python 3.10–3.13 full-unittest steps failed; detailed unauthenticated logs were unavailable. Updated `.github/workflows/software-validation.yml` with V0.4/V0.3/V0.2/R2/R3.1–R4.0/full-suite steps, verbose output, per-test `::error` annotations, compilation and diff checks, plus updated checkout/setup-python actions. The V0.4 push-triggered matrix result is recorded in the final delivery report; M-4 remains open until all five jobs pass.
+4. **Engineering hygiene (L-7).** Added `docs/engineering-hygiene.md` and `docs/licensing.md`; documented Python compatibility, dependency-free tooling, exact subprocess scope, CI checks and the deferred license decision. No third-party lint/type dependency stack was added; no `LICENSE` or open-source license is claimed without owner decision.
+5. **Tests and regression.** Added `tests/test_v04_secure_acquisition.py` and `tests/test_v04_trust_anchor_management.py`; retained and re-ran V0.2, V0.3, R2 and R3.1–R4.0 regressions plus full discovery, compilation, static audits, documentation consistency, secret audit and diff checks.
+
+### Finding status after V0.4
+
+- **Closed at offline architecture/simulated-contract boundary:** H-4 (real filesystem adapter remains unimplemented and requires independent Linux review/validation).
+- **Partially addressed:** M-4 (CI workflow exists and prior failures were observed; V0.4 matrix result pending), L-7 (hygiene documentation/workflow improved; license choice remains owner decision, lint/type stack deferred).
+- **Previously closed/quarantined at offline software boundary:** H-1 (V0.2 quarantine), H-2/H-3/H-5/M-1/M-2/M-5 (V0.3 trust chain), M-3 (V0.2/V0.3 AST boundaries).
+- **Unresolved:** real Linux hardware/filesystem validation, production trust-anchor/key custody/trusted clock, H-4 live-adapter implementation, L-1–L-6/L-8.
+
+No real host, filesystem acquisition, `openat`/device/descriptor access, USB, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment or real power-management action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.
+
+*End of V0.1 review and V0.2–V0.4 addenda.*

@@ -9,6 +9,7 @@ from batteryos.trust.canonical import (
     bounded_text,
     canonical_bytes,
     hmac_sha256_hex,
+    sha256_canonical,
     timestamp_moment,
     valid_digest,
     valid_signature_text,
@@ -102,9 +103,25 @@ class HmacSha256Signer:
 class TrustedKeyStore:
     """Independently supplied verification keys with fail-closed validation."""
 
-    def __init__(self, keys: tuple[TrustedKey, ...] | list[TrustedKey] = ()) -> None:
+    def __init__(
+        self,
+        keys: tuple[TrustedKey, ...] | list[TrustedKey] = (),
+        *,
+        store_id: str = "synthetic-trust-store",
+        version: int = 1,
+    ) -> None:
         self._keys = tuple(keys)
+        self._store_id = store_id
+        self._version = version
         self._issues: list[TelemetryIssue] = []
+        if not bounded_text(store_id, maximum=128):
+            self._add_config_issue(
+                "trust_store.store_id", "store_id must be a bounded identifier"
+            )
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            self._add_config_issue(
+                "trust_store.version", "version must be an integer >= 1"
+            )
         lookup: dict[str, TrustedKey] = {}
         for index, key in enumerate(self._keys):
             path = f"trust_store.keys[{index}]"
@@ -171,8 +188,49 @@ class TrustedKeyStore:
         return self._keys
 
     @property
+    def store_id(self) -> str:
+        return self._store_id
+
+    @property
+    def version(self) -> int:
+        return self._version
+
+    @property
     def configuration_issues(self) -> tuple[TelemetryIssue, ...]:
         return tuple(self._issues)
+
+    @property
+    def configuration_digest(self) -> str:
+        return sha256_canonical(
+            {
+                "store_id": self._store_id,
+                "version": self._version,
+                "keys": [
+                    (
+                        key.to_public_dict()
+                        if isinstance(key, TrustedKey)
+                        else {"invalid_key_type": type(key).__name__}
+                    )
+                    for key in sorted(
+                        self._keys, key=lambda item: getattr(item, "key_id", "")
+                    )
+                ],
+            }
+        )
+
+    def to_public_dict(self) -> dict[str, Any]:
+        return {
+            "store_id": self._store_id,
+            "version": self._version,
+            "configuration_digest": self.configuration_digest,
+            "key_ids": [
+                key.key_id
+                for key in sorted(
+                    self._keys, key=lambda item: getattr(item, "key_id", "")
+                )
+                if isinstance(key, TrustedKey)
+            ],
+        }
 
     def lookup(self, key_id: str) -> TrustedKey | None:
         return self._lookup.get(key_id)
@@ -596,5 +654,10 @@ def verify_signature_envelope(
             "algorithm": envelope.algorithm,
             "scope": envelope.scope,
             "authorization_granted": False,
+            "trust_store": (
+                trust_store.to_public_dict()
+                if isinstance(trust_store, TrustedKeyStore)
+                else None
+            ),
         },
     )
