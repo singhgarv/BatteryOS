@@ -1,8 +1,8 @@
-# BatteryOS Telemetry Prototype
+# BatteryOS — Telemetry, Baseline and Advisory Analysis Prototype
 
 BatteryOS is a Linux userspace power-management research project. Its intended contribution is a measurable, adaptive policy that improves energy efficiency while preserving acceptable performance, responsiveness, and thermal behavior.
 
-**This milestone is telemetry-only. BatteryOS has not demonstrated improved battery life.** No BatteryOS daemon code changes power settings.
+**Current status:** BatteryOS is a telemetry/measurement and advisory-analysis prototype. **It has not demonstrated improved battery life, has not been validated on real Linux/USB battery hardware from this workspace, and is not production-ready.** The `battery-d`/`batteryctl` core is read-only with respect to system power settings; the legacy prototype contains separate state-changing commands outside the Phase 6 advisory engine (see [Legacy Prototype](#legacy-prototype)). Phase 2–6 libraries are software-tested with fixtures only and are not yet integrated into the production CLI/daemon; R1 adds a separate fixture-first `batteryos.reporting` layer and standalone `battery-report` CLI that compose them for explicit files without live collection or execution.
 
 ## Architecture
 
@@ -19,6 +19,30 @@ Linux kernel interfaces
 ```
 
 The new implementation is under `src/batteryos/`. It reuses the existing mockable Linux readers in `sensors/` and `thermal/` rather than replacing them. It uses only the Python standard library and existing project modules.
+
+### Implementation status and phase numbering
+
+The table below records verified implementation status in the development-phase sequence. Focused counts are per phase; the full-suite result follows the table.
+
+The development phases used in the documentation (`P1`–`P8`) are separate from:
+
+- the original 13-phase roadmap in `battery-os-spec.md` (where Phase 7 is a minimal settings app, Phase 8 is the lightweight app layer, and Phase 13 is packaging), and
+- the high-level eight-step roadmap under "Current Status and Roadmap" below.
+
+| Development phase | Status | Location | Verification |
+| --- | --- | --- | --- |
+| P1 — Benchmark validation | Committed in `04f1551`; current core CLI/daemon path | `src/batteryos/benchmark/` | 60 focused tests |
+| P2 — Linux telemetry validation | Committed locally in `510c35a`; fixture-only library | `src/batteryos/telemetry/linux_validation/` | 49 tests; no hardware access |
+| P3 — Controlled baseline engine | Committed locally in `1cbeaf9`; synthetic-manifest library | `src/batteryos/baseline/` | 61 tests |
+| P4 — Linux read-only acquisition | Committed locally in `867a88b`; live host gate disabled by default | `src/batteryos/telemetry/linux_acquisition/` | 47 tests, 1 skipped on Windows |
+| P5 — Battery intelligence engine | Committed locally in `cbec250`; advisory heuristics, not hardware-calibrated | `src/batteryos/intelligence/` | 35 tests |
+| P6 — Advisory battery policy engine | Committed locally in `954e131`; advisory only, `execution_performed=False` | `src/batteryos/policy/` | 26 tests |
+| P7 — Controlled execution layer | Not implemented | — | No execution adapters or rollback |
+| P8 — Hardware validation / production readiness | Not performed | — | Checklist/script only |
+
+Full test suite: **419 tests, 418 passed, 1 skipped**, genuine Python process exit code **0** (Windows development host; the skipped test is symlink creation in Phase 4). Phase 2–6 libraries are **not yet integrated into `battery-d`/`batteryctl`** and have no daemon entry points; they are library APIs exercised by tests with synthetic fixtures. R1 adds a standalone fixture-first composition layer (`batteryos.reporting` / `battery-report`) that reads only explicit JSON evidence and performs no execution; R1.1 hardens its input/configuration validation, CLI error semantics and packaging checks.
+
+**Local preservation:** the six Phase 2–6 preservation commits (`510c35a`, `1cbeaf9`, `867a88b`, `cbec250`, `954e131`, `4ce9203`) are local commits on `main`, **not pushed** to `origin/main` (which remains at `04f1551`).
 
 ### Telemetry and event schema
 
@@ -97,7 +121,7 @@ python -m unittest discover -v
 - Missing or unreadable sources are reported as `null`/unavailable with source errors; one failed sensor does not stop other collection.
 - Telemetry and current-profile inspection are designed to run without root. Reading particular hardware attributes may be restricted by the host.
 - Logs require write access only to the selected user log directory.
-- This milestone performs no sysfs writes, profile changes, CPU-frequency changes, USB autosuspend, PCIe changes, kernel parameter changes, bootloader changes, or systemd installation. The collector is read-only; log files are the only writes.
+- The `battery-d`/`batteryctl` core is read-only: it performs no sysfs writes, profile changes, CPU-frequency changes, USB autosuspend, PCIe changes, kernel parameter changes, bootloader changes, or systemd installation. Log files and benchmark manifests in the user state directory are its only writes. The legacy prototype includes separate state-changing commands (`power auto apply`, `thermal tune`, `settings display set|apply`, `sleep`, `shutdown`) that are **not connected to Phase 6**; do not use them as part of the read-only workflow. See `docs/PROJECT_STATUS_AND_ARCHITECTURE.md` §16.
 
 ## Measurement and Benchmarking
 
@@ -143,11 +167,11 @@ For reproducibility, manually record/control workload, brightness, network state
 
 ## Battery Policy Engine (Phase 6)
 
-`batteryos.policy` is an advisory policy evaluation layer over Phase 5 intelligence reports: built-in Battery Saver, Balanced, and Performance profiles, configurable triggers with activation/deactivation hysteresis, minimum recommendation persistence, documented conflict resolution, explicit rejected actions, and deterministic JSON-serializable reports. It only recommends behaviour; `execution_performed` is always `False` and no system setting, device, subprocess, or power action is used. See [docs/battery-policy-engine.md](docs/battery-policy-engine.md).
+`batteryos.policy` is an advisory policy evaluation layer over Phase 5 intelligence reports: built-in Battery Saver, Balanced, and Performance profiles, configurable triggers with activation/deactivation hysteresis, minimum recommendation persistence, documented conflict resolution, explicit rejected actions, and deterministic JSON-serializable reports. It only recommends behaviour; `execution_performed` is always `False` and no system setting, device, subprocess, or power action is used. It is a library API only and is not yet wired into `battery-d` or `batteryctl`. See [docs/battery-policy-engine.md](docs/battery-policy-engine.md).
 
 ## Battery Intelligence Engine (Phase 5)
 
-`batteryos.intelligence` is a read-only advisory analysis layer over Phase 1–4 outputs: deterministic performance assessment, telemetry-derived condition indicators, runtime estimation with explicit assumptions and confidence, configurable threshold-based anomaly detection, traceable structured insights, and JSON-serializable reports. It never accesses devices, writes files, executes commands, or changes power settings, and makes no production-readiness, hardware-compatibility, or battery-life claims. See [docs/battery-intelligence-engine.md](docs/battery-intelligence-engine.md).
+`batteryos.intelligence` is a read-only advisory analysis layer over Phase 1–4 outputs: deterministic performance assessment, telemetry-derived condition indicators, runtime estimation with explicit assumptions and confidence, configurable threshold-based anomaly detection, traceable structured insights, and JSON-serializable reports. It never accesses devices, writes files, executes commands, or changes power settings, and makes no production-readiness, hardware-compatibility, or battery-life claims. It is a library API only and is not yet wired into `battery-d` or `batteryctl`. See [docs/battery-intelligence-engine.md](docs/battery-intelligence-engine.md).
 
 ## Linux Read-Only Telemetry Acquisition (Phase 4)
 
@@ -161,6 +185,56 @@ For reproducibility, manually record/control workload, brightness, network state
 
 `batteryos.telemetry.linux_validation` is a fixture-only preparation layer for future Linux/USB telemetry validation: device eligibility, read-only acquisition interface checks, parsing with explicit valid/unavailable/invalid states, deterministic validation, and benchmark-compatible normalization. It never enumerates USB devices, reads sysfs or `/dev`, executes commands, or changes power settings, and no hardware compatibility or battery-life claim is made. See [docs/linux-telemetry-validation.md](docs/linux-telemetry-validation.md).
 
+## Consolidated Reporting Layer (R1)
+
+`batteryos.reporting` composes Phases 1–6 into one deterministic, JSON-serializable advisory report. It accepts explicitly supplied benchmark manifests or Phase 2 `linux_telemetry_fixture` wrappers, optionally with explicit baseline runs, and produces sections for input metadata, validation results, sampling quality, baseline analysis, battery intelligence, policy evaluation, evidence provenance, warnings/limitations, and overall status. It preserves missing values, provenance, confidence, rejected actions/conflicts, and `execution_performed=False`; it performs no live telemetry collection, hardware access, sysfs writes, or system-control action.
+
+```python
+from batteryos.reporting import analyze_report, report_to_json
+from batteryos.policy import UserPreferences
+
+report = analyze_report(
+    candidate_fixture_or_manifest,
+    baseline_runs=[baseline_1, baseline_2, baseline_3],
+    preferences=UserPreferences(profile="battery_saver"),
+)
+print(report_to_json(report))
+```
+
+The standalone CLI reads only explicit files:
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+python -m batteryos.cli.report_cli --input request.json `
+  --baseline-run baseline-1.json --baseline-run baseline-2.json --baseline-run baseline-3.json
+```
+
+After installation, the console script is `battery-report`. Report JSON goes to stdout; invalid input/unavailable evidence exits with code 2 (with a deterministic JSON report for invalid requests/evidence, or structured JSON on stderr for argument/file/encoding/JSON errors), and unexpected processing failure exits 1. Ordinary user input errors do not print tracebacks. Existing legacy commands and `battery-d`/`batteryctl` behavior are unchanged. See [docs/batteryos-integration-report.md](docs/batteryos-integration-report.md) for the input format, report schema, status classification, evidence semantics, hardening notes, and limitations.
+
+## Read-Only Linux Integration Design (R2.0)
+
+R2.0 is a design-and-documentation-only milestone. [docs/linux-read-only-integration-design.md](docs/linux-read-only-integration-design.md) specifies the proposed allowlisted future Linux read-only acquisition contract, Phase 4/2/1/3/5/6/R1 data flow, provenance and confidence rules, safety invariants, threat model, failure behavior, testing stages, implementation sequence, and unresolved architectural blockers. It adds **no live collector, execution adapter, host access, hardware validation, or system control**; the fixture/reporting path remains explicit-files-only and live host validation requires separate explicit authorization.
+
+## Fixture-Only Capture Bundle Layer (R2.1)
+
+`batteryos.integration` adds a versioned, fixture-only Linux capture-bundle contract with strict validation, multi-source bindings, provenance preservation/non-promotion, a Phase 2 adapter, an R1 reporting bridge, and the explicit-file `battery-capture` CLI. It rejects `host_observed` claims at ingestion, preserves partial/missing/unavailable status, never fabricates workloads/baselines/measurements, and performs no live acquisition, host inspection, filesystem discovery, subprocess execution, legacy fallback, or system control. See [docs/linux-capture-bundle-contract.md](docs/linux-capture-bundle-contract.md) for the schema, unit/mapping limits, Phase 2/R1 boundaries, CLI exit codes, and unresolved compatibility issues.
+
+## Transport-Neutral Telemetry Architecture Review (R2.2)
+
+R2.2 is an architecture-review-only milestone. [docs/transport-neutral-telemetry-architecture.md](docs/transport-neutral-telemetry-architecture.md) documents the code-verified Phase 2/4 USB-only constraints, transport compatibility matrix, Option A/B/C comparison, recommended canonical transport-neutral architecture with Phase 2 retained as a USB-fixture adapter, trusted host-observation provenance boundary, multi-source identity/selection rules, unit/mapping audit, backward-compatibility plan, and unresolved decisions. It adds **no live acquisition, transport-policy change, Phase 1–6/R1/R1.1 edits, or hardware-validation claim**; R2.1 fixture-only guarantees remain unchanged.
+
+## Provenance Trust Boundary and Reporting Integrity (R2.3)
+
+R2.3 closes the reporting/integration gap where supplied `kernel_reported` metadata could be treated as host-observed evidence. It adds explicit external-claim/validated-classification/unavailable-attestation trust metadata, rejects externally supplied `host_observed`/trust/validation claims (including nested metadata), preserves original claims as diagnostics, quarantines untrusted `kernel_reported` claims to `unknown` in the effective analysis copy before Phase 3/5/6/R1, and keeps trusted host-observation attestation unavailable. See [docs/provenance-trust-boundary.md](docs/provenance-trust-boundary.md). No live host access, Phase 1–6 source/test changes, hardware validation, or `trusted_host_observation=True` path was added; existing Phase 1–6 direct APIs retain their historical supplied-metadata semantics and are documented as a remaining limitation.
+
+## Trust-Aware Analysis APIs and Downstream Gating (R2.4)
+
+R2.4 adds immutable `AnalysisTrustState`, trust-aware Phase 3/5/6 entry points, and R1/R2.1 integration so direct API callers can avoid legacy metadata-only provenance evaluation. Unverified `kernel_reported` claims are quarantined before analysis, baseline hardware-observation requirements and kernel-only intelligence/policy evidence gates remain denied, and forged/mutated trust states or legacy wrappers are rejected by secure entry points. Legacy Phase 1–6 APIs remain compatibility-only and metadata-trusting; trusted host attestation remains unavailable. See [docs/trust-aware-analysis-apis.md](docs/trust-aware-analysis-apis.md). No live host access, Phase 1–6 source/test changes, hardware validation, or `trusted_host_observation=True` path was added.
+
+## Transport-Neutral Canonical Telemetry Evaluation (R2.5)
+
+R2.5 adds a fixture-only canonical telemetry evaluator that validates R2.1 capture bundles, reuses canonical field/unit/range/sampling logic, preserves transport and provenance diagnostics, and never calls Phase 2's USB eligibility gate. Platform/ACPI battery fixture captures have a safe canonical R2.1 bridge branch into R2.4 trust-aware R1 reporting; USB fixtures retain the existing Phase 2 path, and other transports remain deferred. See [docs/transport-neutral-telemetry-evaluation.md](docs/transport-neutral-telemetry-evaluation.md). No live acquisition, host access, hardware validation, transport-support claim, or Phase 2 USB-gate weakening was added.
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
@@ -169,14 +243,16 @@ The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI 
 
 The repository retains an earlier CLI/taskbar/apps prototype and an Ubuntu Casper live-USB recipe. These are not the BatteryOS core architecture. The Ubuntu image has not been built or boot-tested and is deferred; the existing MX USB and its boot/persistence configuration have not been modified. MX/Ubuntu packaging must wait until telemetry runs correctly on ordinary Linux.
 
-1. **Current: telemetry and measurement prototype.** Read-only collectors, foreground daemon, versioned logs, benchmark runs/reports, read-only `batteryctl`, and mockable tests.
-2. **Validate on Linux.** Verify observed interfaces and permissions on the MSI hardware and another Linux machine.
-3. **Controlled baseline.** Run repeatable idle and manually controlled workloads; validate energy/power provenance and missing-data reports.
-4. **Cross-OS comparison.** Import compatible Windows, standard Linux, and BatteryOS run manifests and compare only controlled, documented runs.
-5. **Policy design.** Propose transparent deterministic policies only after telemetry quality and baseline measurements are established.
-6. **Reversible control integration.** Later milestone: evaluate standard Linux interfaces one at a time with explicit privileges, rollback, stability tests, and measurements.
-7. **MX integration and packaging.** Only after the daemon and measurement model are reliable; preserve MX kernel, standard Bash/userspace, persistence, recovery path, and boot configuration.
-8. **Long-term adaptation.** Consider workload-aware policy only when measurements justify it; no unmeasured battery-life claims.
+The eight-item list below is the original high-level roadmap. It is not the same numbering as the development phases (`P1`–`P8`) in "Implementation status and phase numbering" above or the 13-phase specification roadmap in `battery-os-spec.md`.
+
+1. **Current: telemetry and measurement prototype (implemented core).** Read-only collectors, foreground daemon, versioned logs, benchmark runs/reports, read-only `batteryctl`, and mockable tests.
+2. **Validate on Linux.** Not done: verify observed interfaces and permissions on the MSI hardware and another Linux machine.
+3. **Controlled baseline.** Phase 3 baseline engine is implemented as a software library with synthetic fixtures; real Linux baseline runs/measurements are not done.
+4. **Cross-OS comparison.** Not implemented.
+5. **Policy design.** Phase 5 intelligence and Phase 6 advisory policy libraries are implemented and software-tested only; they are not hardware-calibrated, not integrated with the CLI/daemon, and do not execute system changes.
+6. **Reversible control integration.** Not implemented (Phase 7 absent). Legacy prototype commands that can change profiles, brightness, sleep or shutdown are outside Phase 6 and must not be treated as this layer.
+7. **MX integration and packaging.** Not done; deferred until the daemon and measurement model are reliable. Preserve MX kernel, standard Bash/userspace, persistence, recovery path, and boot configuration.
+8. **Long-term adaptation.** Future; consider workload-aware policy only when measurements justify it; no unmeasured battery-life claims.
 
 ## Simulation-Only Policy Milestone
 
@@ -184,7 +260,15 @@ The repository retains an earlier CLI/taskbar/apps prototype and an Ubuntu Caspe
 
 ## Legacy Prototype
 
-The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the existing 72-test baseline, but are out of the telemetry-first core and should not be expanded. The old `power auto apply` and `thermal tune` commands belong to that legacy path, not `battery-d` or `batteryctl`; do not use them as part of the read-only milestone.
+The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 419-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
+
+The legacy prototype contains **state-changing commands that are not part of, and are not gated by, the Phase 6 advisory policy engine**:
+
+- `power auto apply` / `thermal tune` can invoke `powerprofilesctl set` through `power/automatic.py` and `thermal/manager.py`.
+- `settings display set <1-100>` / `settings display apply` can write `/sys/class/backlight/<device>/brightness` through `settings/backlight.py`.
+- `sleep` and `shutdown` invoke `systemctl suspend` / `systemctl poweroff` through `boot/sleep.py` and `boot/shutdown.py`; the legacy interactive shell loop can also auto-suspend when its idle timeout expires.
+
+These legacy controls are separate from `batteryos.policy` (Phase 6), which is advisory-only and cannot execute system controls. Do not run the legacy commands as part of the read-only workflow. See `docs/PROJECT_STATUS_AND_ARCHITECTURE.md` §16 for the safety audit and future gating requirements.
 
 ## Simulation Runner
 

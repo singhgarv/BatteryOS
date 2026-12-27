@@ -21,6 +21,17 @@
 12. [Updated roadmap and completion estimates](#12-updated-roadmap-and-completion-estimates)
 13. [Recommended next steps](#13-recommended-next-steps)
 14. [Appendices](#14-appendices)
+15. [Post-R0 preservation addendum (R0.2 reconciliation)](#15-post-r0-preservation-addendum-r02-reconciliation)
+16. [Legacy control safety audit (R0.2)](#16-legacy-control-safety-audit-r02)
+17. [Package-export clarification (R0.2)](#17-package-export-clarification-r02)
+18. [R1 fixture-first integration addendum](#18-r1-fixture-first-integration-addendum)
+19. [R1.1 reporting hardening addendum](#19-r11-reporting-hardening-addendum)
+20. [R2.0 read-only Linux integration design addendum](#20-r20-read-only-linux-integration-design-addendum)
+21. [R2.1 fixture-only capture contract and provenance bridge addendum](#21-r21-fixture-only-capture-contract-and-provenance-bridge-addendum)
+22. [R2.2 transport-neutral telemetry architecture review addendum](#22-r22-transport-neutral-telemetry-architecture-review-addendum)
+23. [R2.3 provenance trust boundary and reporting integrity addendum](#23-r23-provenance-trust-boundary-and-reporting-integrity-addendum)
+24. [R2.4 trust-aware analysis APIs and downstream gating addendum](#24-r24-trust-aware-analysis-apis-and-downstream-gating-addendum)
+25. [R2.5 transport-neutral canonical telemetry evaluation addendum](#25-r25-transport-neutral-canonical-telemetry-evaluation-addendum)
 
 ---
 
@@ -854,4 +865,267 @@ Per-file counts were obtained by running `python -m unittest <tests/test_file.py
 - File counts/sizes and line references are approximate where noted; Git status/log/remotes, test counts/exit codes, and untracked file inventory are exact as of the audit date.
 - This document intentionally does not modify or supersede the detailed phase docs; it records verified status and architecture for handoff. Where phase docs describe intended behavior, source and tests were used to confirm implementation.
 
+---
 
+## 15. Post-R0 Preservation Addendum (R0.2 reconciliation)
+
+> Sections 1–14 above are the historical audit snapshot recorded **before** R0 preservation commits (when Phase 2–6 were uncommitted). The addendum below records the later state without rewriting that history.
+
+### 15.1 Verified repository baseline at R0.2 start
+
+- **Branch / HEAD:** `main` at `4ce92039eef65a53dccf0e1ecd5ebbf7dab8ce3f` (`4ce9203`), exactly the expected preservation baseline.
+- **Upstream:** `origin/main` remains at `04f1551`; local `main` is **6 commits ahead**, 0 behind.
+- **Working tree:** clean at R0.2 start; no staged or untracked files; `git diff --check` clean.
+- **Remote:** `https://github.com/singhgarv/BatteryOS`; no push performed in R0 or R0.2.
+
+### 15.2 R0 preservation commits (created in R0, preserved intact)
+
+| Commit | Scope | Files / summary |
+| --- | --- | --- |
+| `510c35a` | Phase 2 — Linux telemetry validation | 9 files: `src/batteryos/telemetry/linux_validation/` (7), test, doc |
+| `1cbeaf9` | Phase 3 — Controlled baseline engine | 10 files: `src/batteryos/baseline/` (8), test, doc |
+| `867a88b` | Phase 4 — Linux read-only acquisition | 10 files: `src/batteryos/telemetry/linux_acquisition/` (8), test, doc |
+| `cbec250` | Phase 5 — Battery intelligence engine | 11 files: `src/batteryos/intelligence/` (9), test, doc |
+| `954e131` | Phase 6 — Advisory battery policy engine | 8 files: `src/batteryos/policy/` (6), test, doc |
+| `4ce9203` | Documentation and packaging integration | 3 files: `README.md`, `pyproject.toml`, `docs/PROJECT_STATUS_AND_ARCHITECTURE.md` |
+
+All 49 pre-R0 untracked files and both modified tracked files were preserved; no source content changed during preservation. `normalize.py` was committed in the Phase 2 checkpoint with its already-present backward-compatible provenance extension used by Phase 4.
+
+### 15.3 Corrections to historical statements and estimates
+
+- Sections **3.2, 8, 9, 10, 11, 12.2 and 14.1/14.2** describe the audit-time state in which Phases 2–6 were uncommitted and only four commits existed. After R0 they are committed locally (`510c35a`–`4ce9203`), while `origin/main` still ends at `04f1551`. The historical audit findings are retained; current Git state is recorded here.
+- The §12.2 reason "Phases 2–6 are uncommitted" for practical software readiness is resolved by R0 preservation. No completion percentage is upgraded solely for committing: the remaining constraints (no CLI/daemon integration, no real hardware validation, uncalibrated heuristics, legacy controls outside Phase 6, no CI) still support the **practical software readiness ~65–70%** estimate. **Production readiness remains ~10% (range 5–15%)**.
+- Test count remains **389 tests, 388 passed, 1 skipped** (Windows symlink test), genuine Python exit code **0**, as re-verified during R0/R0.2. The original "72-test baseline" references in the README are historical and now clarify the current count.
+- R0.2 documentation work changed only `README.md`, `project_structure.txt`, and this handoff file; Python source, tests, `pyproject.toml`, dependencies and runtime configuration were not modified, and nothing was staged, committed or pushed.
+
+---
+
+## 16. Legacy Control Safety Audit (R0.2)
+
+**Scope:** read-only source inspection; no legacy command was executed, disabled, modified or renamed. **Key conclusion: all legacy state-changing controls remain outside Phase 6 and are not connected to `batteryos.policy`.** `batteryos.policy` is pure advisory evaluation with `execution_performed=False` and cannot call any of these paths.
+
+| Location / function | System state it can modify | How invoked | Existing safeguards | Connected to Phase 6? | Required for future safe integration (e.g., approved Phase 7) |
+| --- | --- | --- | --- | --- | --- |
+| `thermal/manager.py::LinuxPowerProfileBackend.apply(profile_name)` | Host power profile via `subprocess.run([powerprofilesctl, "set", power-saver\|balanced\|performance])`; can affect CPU/GPU/platform power behaviour | Called by `power/automatic.py::apply_recommendation()` and `thermal/manager.py::apply_recommended_profile()`, reachable through legacy shell `power auto apply` and `thermal tune` | Linux-only check; resolves executable via `shutil.which`; allowlists three profile names; catches `OSError`; reports non-zero status | **No** | Explicit capability allowlist, named-device/OS support verification, human approval token, dry-run, before/after state capture, rollback via original profile, audit log, privilege boundary, failure/idempotency tests, Phase 6 decision input with evidence |
+| `power/automatic.py::BatteryAwarePowerPolicy.apply_recommendation()` | Calls backend `powerprofilesctl set`; updates in-memory legacy profile mode after success | Legacy shell `power auto apply` (via `shell/commands.py::handle_power`) | Same backend checks; updates mode only if backend reports success; recommendation uses hard-coded laptop profile as health fallback | **No** | Quarantine or gate legacy command; require explicit execution approval; consume Phase 7 capability decision; verify applied state independently; rollback; remove hard-coded fallback from any control path |
+| `settings/backlight.py::BacklightController.set_percent(percent)` | Writes `/sys/class/backlight/<device>/brightness` via `write_text` | Legacy `settings display set <1-100>` / `settings display apply` through `settings/display.py::update_display_settings` | Range 1–100 validation; finds device/max brightness; catches `OSError` | **No** | Explicit approval and confirmation; capability probe/permissions review; dry-run; snapshot original brightness; atomic rollback; audit log; restrict to verified device; tests with mocked sysfs only |
+| `boot/sleep.py::SleepController.request_sleep()` | Requests system suspend via `subprocess.run(["systemctl", "suspend"])` | Legacy shell `sleep`; also automatically from legacy interactive `shell/main.py` idle loop when `IdleController` timeout expires | Linux-only check; session manager state updates; catches `OSError`; non-zero status reported | **No** | Explicit human confirmation/approval; prevent automatic side effects outside an approved workflow; save/verify state; rollback/resume handling; audit record; integration tests with mocked runner |
+| `boot/shutdown.py::ShutdownController.request_shutdown()` | Requests poweroff via `subprocess.run(["systemctl", "poweroff"])` | Legacy shell `shutdown` | Linux-only check; catches `OSError`; reports non-zero status; session manager shutdown state | **No** | Explicit confirmation/approval; block during active benchmarks/recordings; save state; audit log; rollback/abort policy; tests with mocked runner |
+| `shell/main.py` idle loop + `power/idle.py::IdleController` | No direct host change; when idle timeout elapses, calls `sleep_controller.request_sleep()` → `systemctl suspend` | Interactive legacy shell loop (`main.py`/`runtime.py` → `shell/main.py`) | In-memory idle timeout bounds 0–86400 s; profile default; no confirmation before calling sleep | **No** | Separate idle automation from core; explicit opt-in policy; dry-run/notification period; confirmation or approved automatic-suspend policy; tie to Phase 7 capability with rollback |
+| `shell/commands.py::handle_shutdown/handle_sleep/handle_thermal/handle_power` | Dispatch to legacy controls above | Legacy interactive shell commands (`shutdown`, `sleep`, `thermal tune`, `power auto apply`) | Function-level dispatch and platform/backend checks only; no central approval gate or policy evidence | **No** | Central execution gateway/allowlist; require Phase 7 approval context; reject direct legacy control commands in default entry points; add tests proving core `battery-d`/`batteryctl` cannot reach these handlers |
+| `power/profile_manager.py`, `power/modes.py`, `power/policies.py`, `settings/power.py` | In-memory legacy mode/profile only; no host state by themselves | Legacy `power set`, `settings power set`, and internal reads | Profile-name validation; no host I/O | **No** | Keep inert or replace with advisory policy configuration; avoid confusing legacy "battery saver/balanced/performance" labels with Phase 6 advisory profiles |
+| `scripts/build_ubuntu_live_image.py::build_image()` + `packaging/ubuntu-live/` | Builds/stages live-image tree (`shutil.copytree`, chmod), invokes `lb config`/`lb build` as root; writes build output inside `build/ubuntu-live`; does not write USB per docs | Direct Linux script invocation with root privileges | Requires Linux and root (`geteuid`), requires `live-build` executable, explicit build directory; not connected to daemon | **No** | Keep as separate packaging workflow; require explicit operator approval, dedicated build environment, no USB/device writes, checksums/reproducibility checks, documented rollback; never invoke from runtime/policy code |
+| Read-only contrasts: `src/batteryos/hardware/profile.py::read_current_profile()`, `batteryctl profile`; `sensors/*`/`thermal/monitor.py`; `batteryos.telemetry.linux_acquisition` | None (reads only; Phase 4 host paths gated off by default) | `batteryctl profile`, daemon telemetry, fixture tests | Read-only commands (`powerprofilesctl get` with timeout; path containment; host tree block) | Not execution; P1/P4 read paths | Preserve read-only separation; do not convert read probes into apply operations without Phase 7 approval |
+
+### 16.1 Enforcement boundary and remaining risk
+
+- **Enforced:** Phase 6 (`batteryos.policy`) contains no system calls, subprocesses, file writes, device access, or capability adapters; `execution_performed` is fixed `False`. Core `battery-d`/`batteryctl` read telemetry and write only user-state logs/benchmark manifests.
+- **Not enforced:** Legacy shell commands (`main.py`/`runtime.py`) can still reach the host-changing paths above. There is no confirmation, approval token, rollback, or Phase 6 gate on those legacy handlers, and the legacy idle loop can call suspend automatically. The Ubuntu build script requires root when run manually.
+- **Required future gate:** a separately approved Phase 7 execution layer must consume advisory Phase 6 decisions through a capability registry/allowlist, explicit approval, dry-run, before/after state verification, rollback/snapshot, audit logging and privilege minimization; legacy command paths should be quarantined behind that gateway or removed from default entry points. Until then, legacy controls must remain out of the read-only/advisory workflow.
+
+---
+
+## 17. Package-Export Clarification (R0.2)
+
+- `src/batteryos/benchmark/__init__.py` contains only the module docstring (`"""Reproducible telemetry-run recording and analysis."""`). It defines no exports or `__all__`.
+- Verified public functions live in submodules:
+  - `batteryos.benchmark.validation.validate_run`
+  - `batteryos.benchmark.analysis.analyze_run`, `analyze_sampling`, `assess_run_quality`
+  - `batteryos.benchmark.store.BenchmarkStore`
+  - `batteryos.benchmark.workloads.describe_workload`
+  - `batteryos.benchmark.environment.collect_environment`
+- Project code and tests import these submodules directly, and the package works. Documentation sometimes refers to `validate_run()` or benchmark APIs without naming the submodule, which could imply package-level re-exports. `from batteryos.benchmark import validate_run` would fail; `from batteryos.benchmark.validation import validate_run` works.
+- **Recommendation (not implemented in R0.2, since source edits are out of scope):** either add explicit package-level re-exports and `__all__` in `src/batteryos/benchmark/__init__.py` with tests, or consistently document submodule imports. No source or export was changed in R0.2.
+- `pyproject.toml` still names the distribution `batteryos-telemetry` version `0.1.0` with description "Read-only telemetry prototype for BatteryOS"; that metadata predates the advisory library phases and may be revised in a packaging/documentation task, but was not modified here.
+
+---
+
+## 18. R1 Fixture-First Integration Addendum
+
+> Sections 15–17 recorded the R0/R0.2 state. This addendum records the R1 reporting layer added afterward without rewriting the historical sections.
+
+### 18.1 Added layer
+
+- New package `src/batteryos/reporting/` (`inputs.py`, `models.py`, `pipeline.py`, `serialization.py`, `__init__.py`) composes the existing Phase 1–6 APIs into one deterministic `BatteryOSReport`.
+- New standalone CLI `src/batteryos/cli/report_cli.py` (`python -m batteryos.cli.report_cli`; console script `battery-report`) accepts only explicit JSON files.
+- `pyproject.toml` was extended only to add the `batteryos.reporting` package and `battery-report` console script; distribution name/version/description and existing packages/scripts are unchanged.
+- New documentation is in `docs/batteryos-integration-report.md`; README and `project_structure.txt` were updated for R1 while preserving the R0.2 reconciliation content. No historical section 1–17 was rewritten.
+
+### 18.2 Behavior and safety
+
+- Inputs are explicit existing benchmark manifests or Phase 2 `linux_telemetry_fixture` wrappers (Phase 2 evaluation/normalization converted to a benchmark-compatible manifest), optional explicit baseline runs, and typed request configuration.
+- Report sections: `input_metadata`, `validation_results`, `sampling_quality`, `baseline_analysis`, `battery_intelligence`, `policy_evaluation`, `evidence_provenance`, `warnings_and_limitations`, `overall_status`.
+- Overall statuses: `successful_analysis`, `partial_analysis`, `deferred_evaluation`, `invalid_input`, `unavailable_evidence`.
+- Phase 2-invalid fixtures skip Phase 5/6 rather than being promoted to valid data; missing telemetry remains `None`; no baseline is fabricated; rejected policy actions/conflicts are preserved; every report and policy decision keeps `execution_performed=False`; reports keep `read_only=True`, `advisory_only=True`, `hardware_validated=False`.
+- No existing phase implementation, legacy command, or legacy control path was modified or invoked. No live collection, hardware/USB/sysfs/procfs access, execution adapter, or Phase 7 functionality was added.
+
+### 18.3 Verification
+
+- Full unittest suite: **405 tests, 404 passed, 1 skipped** (Windows symlink test), genuine Python process exit code **0**.
+- R1 adds 16 tests in `tests/test_reporting.py`; the existing Phase 1–6 and legacy regression tests remain unchanged and passing.
+- No source phase rewrite, no legacy modification, and no staging/commit/push in R1.
+
+---
+
+## 19. R1.1 Reporting Hardening Addendum
+
+> This addendum records the R1.1 hardening pass over `batteryos.reporting` and `battery-report`. Sections 1–18 remain historical.
+
+### 19.1 Changes
+
+- Hardened reporting-layer input/configuration validation: exact integer request schema, finite-number checks including overflow-safe huge-integer handling, baseline requirement domains and known condition/metric/quality names, threshold ranges, preference/constraint types, policy-state field types, strict input copying, and unknown provenance preservation.
+- `build_report_from_request()` returns explicit `invalid_input` reports for malformed nested configuration; typed `analyze_report()` configuration errors raise `ValueError`/`ReportInputError`.
+- `baseline_analysis` now tracks `invalid_benchmark_manifest_count` separately from `skipped_invalid_fixture_count`, and sets `complete=False` with an explicit warning when supplied baseline manifests fail Phase 1 validation.
+- CLI argument parsing errors and invalid UTF-8 files now produce structured JSON on stderr with exit code `2`; ordinary input errors never print tracebacks. Exit codes remain `0` for successful/partial/deferred, `2` for invalid input/unavailable evidence or input errors, and `1` for unexpected internal processing failures.
+- `pyproject.toml` was verified statically: `batteryos.reporting` is included, `battery-report` points to `batteryos.cli.report_cli:main`, existing packages/scripts remain intact, and no dependencies were added. Wheel building could not be verified because `python -m build`, `setuptools` and `wheel` are unavailable in this workspace; no build dependencies were installed.
+
+### 19.2 Verification
+
+- Full unittest suite: **419 tests, 418 passed, 1 skipped**, genuine Python process exit code **0**.
+- Focused existing Phase 1–6 suites: 278 tests, OK (1 skipped).
+- Reporting suite: 30 tests (16 R1 + 14 R1.1 hardening tests), all passing.
+- No Phase 1–6 implementation, existing test, or legacy file was modified; R0.2/R1 documentation and uncommitted work remain intact.
+
+---
+
+## 20. R2.0 Read-Only Linux Integration Design Addendum
+
+> This append-only entry records the R2.0 design milestone. Sections 1–19 remain historical and were not rewritten.
+
+### 20.1 Deliverable
+
+- Created `docs/linux-read-only-integration-design.md`: verified existing baseline interfaces; architecture and boundary contracts for proposed Phase 4 host read-only adapter → Phase 2 validation/normalization → Phase 1/3 benchmark/baseline compatibility → Phase 5 intelligence → Phase 6 advisory policy → R1 reporting; existing-versus-proposed capability matrix; strict Linux read-only acquisition allowlist and privacy rules; data contracts; safety invariants; threat model; provenance/confidence/non-promotion model; failure-handling matrix; staged testing strategy A–E; implementation sequence; open questions/unresolved risks; verified source references.
+- The design is **documentation only**: it adds no live host adapter or collector, no execution adapter, no host-interface access, no hardware validation, and no system control. No Phase 1–6 or R1/R1.1 implementation, existing tests, dependencies, packaging, or runtime configuration were modified; nothing was staged, committed, pushed, stashed, reset, reverted, rebased, or amended.
+- README received one concise R2.0 design-status reference linking the design document. This status document received only the R2.0 TOC entry and this append-only section.
+
+### 20.2 Key design conclusions and blockers
+
+- Existing Phase 2/4 are USB-only, single-root, and live-disabled by default. Host built-in battery/AC/thermal sources normally need a separately approved eligibility/transport policy and explicit multi-root bindings; mislabeling a host device as `usb` is forbidden.
+- Current provenance classes cannot distinguish fixture/replay from live host observation; a future origin/replay model is required before live validation. R1 `hardware_observed` remains supplied-metadata-only today; `hardware_validated=False` remains invariant.
+- The proposed host adapter is the only boundary permitted to read host files, after explicit session approval and a closed versioned allowlist. No writes, power/brightness/thermal/suspend controls, systemd/service installation, kernel/boot/firmware interaction, network access, privilege escalation, arbitrary subprocess execution, automatic probing beyond the allowlist, or automatic legacy-control fallback are permitted.
+- Unresolved items documented in the design (§13) include Phase 2/4 eligibility compatibility, provenance origin/replay and report schema, multi-root binding, unit/mapping gaps (`energy_full_design`, temperature scales, thermal zone labeling, backlight ratio, stateful CPU stats), capture issue/freshness propagation, and TOCTOU hardening. Stage E Linux-host validation requires separate explicit user authorization and was not executed.
+
+### 20.3 Verification
+
+- Documentation-only verification: `git diff --check` exit **0**; new design document trailing-whitespace check clean; 68 referenced existing modules/symbols and referenced repository paths verified; scope check confirms no Phase 1–6/R1 implementation, existing test, dependency, runtime configuration, or legacy file changed; existing synthetic suite remains **419 tests, OK (1 skipped)**, genuine process exit **0**; no host or hardware access occurred. Git state retains the existing uncommitted work plus the new design document; nothing was staged or committed.
+
+---
+
+## 21. R2.1 Fixture-Only Capture Contract and Provenance Bridge Addendum
+
+> This append-only entry records the R2.1 implementation milestone. Sections 1–20 remain historical and were not rewritten.
+
+### 21.1 Added layer
+
+- New package `src/batteryos/integration/` (`models.py`, `validation.py`, `mappings.py`, `phase2_adapter.py`, `report_bridge.py`, `serialization.py`, `__init__.py`) defines a versioned fixture-only Linux capture-bundle contract with schema version `1`, strict validation, immutable models, explicit multi-root source bindings, capture/source/record/field provenance, bounded metadata, and structured Phase 2 `TelemetryIssue` reuse.
+- New fixture-only CLI `src/batteryos/cli/capture_cli.py` and `battery-capture` console script read one explicit user-supplied fixture JSON file, reject protected live host interface paths before reading, print deterministic strict JSON, and provide structured errors/exit codes. No live collection, host inspection, device enumeration, subprocess, network, legacy fallback, or control path was added.
+- New documentation is `docs/linux-capture-bundle-contract.md`; README, `project_structure.txt`, `pyproject.toml` package list/script, and this status addendum were updated.
+- New tests are `tests/test_capture_bundle.py` (36 focused tests).
+
+### 21.2 Behavior and safety
+
+- Provenance vocabulary distinguishes `synthetic`, `fixture`, `replay`, `host_observed`, `estimated`, `derived`, `unknown`, `unavailable`, and `mixed`. Fixture-only ingestion accepts fixture-safe classes and rejects every `host_observed` claim at capture, source, record, and field levels.
+- Provenance is never promoted: fixture/replay/synthetic provenance is conservatively represented as `synthetic_fixture` in Phase 2 normalization while original provenance is preserved in `source.acquisition` and integration metadata; unknown maps conservatively to `mixed`; no path produces `kernel_reported`.
+- `read_only=True`, `advisory_only=True`, `execution_performed=False`, `hardware_validated=False`, and `host_access_performed=False` are invariant in capture, validation, adaptation, bridge, serialization, and R1 report outputs.
+- Validation rejects unsupported schema versions, wrong types, missing fields, unknown fields/non-string keys, duplicate source IDs, invalid bindings/units/unit conflicts, non-finite/out-of-range/oversized values, invalid timestamps/intervals, deeply nested metadata, contradictory provenance, and malformed collections with structured results; input payloads are not mutated.
+- Partial/invalid/missing/unavailable sources/records remain explicit; invalid records are excluded from Phase 2 evidence; multiple battery sources require explicit `source_id` selection; auxiliary non-battery sources are preserved only in capture/integration metadata.
+- The R1 bridge requires explicit workload and UUID run metadata (no fabricated workload/run ID), creates no baseline or environment evidence, preserves capture issues/metadata in `integration_metadata` and manifest `data_errors`, and returns deferred/partial results where R1 schema version 1 cannot represent capture distinctions. Existing R1 behavior for its current explicit manifest/wrapper inputs is unchanged.
+- No Phase 1–6 or R1/R1.1 implementation, existing tests, legacy module, dependency, or runtime configuration was modified.
+
+### 21.3 Verification and unresolved compatibility issues
+
+- Focused integration tests: **36 tests, OK**, genuine exit **0**. Focused Phase 1–6 and R1/R1.1 regression tests: **308 tests, OK (1 skipped)**. Full unittest suite: **455 tests, 454 passed, 1 skipped**, genuine process exit **0**. Static safety checks cover forbidden imports/calls, writes/subprocesses/network/legacy modules/live paths, safety flags, and provenance non-promotion; `git diff --check` verified clean.
+- Known unresolved issues: Phase 2/4 remain USB-only for eligibility (host platform sources fail rather than being relabeled); R1 schema version 1 cannot natively carry capture origin/replay/session/freshness/capture-level issues; fixture/replay collapse to `synthetic_fixture` in Phase 2; multiple battery sources require explicit selection; charge/health/backlight/CPU/multi-zone mappings are deferred; no live host/hardware validation or calibrated confidence was performed.
+
+---
+
+## 22. R2.2 Transport-Neutral Telemetry Architecture Review Addendum
+
+> This append-only entry records the R2.2 architecture-review milestone. Sections 1–21 remain historical and were not rewritten.
+
+### 22.1 Review outcome
+
+- Added `docs/transport-neutral-telemetry-architecture.md` (architecture-review deliverable). R2.2 made **no implementation, dependency, test, Phase 1–6, R1/R1.1, or live-acquisition changes**.
+- Code-verified findings: Phase 2 `check_device_eligibility()` is the single USB+battery gate and rejects platform/ACPI battery sources; Phase 4 is single-root/one-source, checks eligibility before policy, and its `AcquisitionPolicy` bool/reference is not an attested session origin; Phase 2 normalizes one battery and one synthetic thermal zone; R2.1 can validate/preserve multiple source roles, independent roots, AC/thermal records, and non-USB transport metadata but its Phase 2 adapter correctly preserves transport and is rejected for non-USB; R1 has only `benchmark_manifest`/`linux_telemetry_fixture` inputs, no capture origin/session/freshness/capture-issue schema, hardcoded no-live-host/safety wording/flags, and direct R1 fixture/manifest metadata can currently claim `kernel_reported` without host-origin attestation (existing behavior; R2.1 capture rejects `host_observed`).
+- Compared Options A (extend Phase 2/4 transport), B (transport-neutral canonical integration model with Phase 2 specialized adapter), and C (separate host-observation model/bridge bypassing Phase 2). Recommended **Option B**, with a separate trusted host-observation producer boundary (origin attestation/sealed records) and a future reviewed transport-neutral canonical evaluation/manifest bridge; Phase 2 remains the USB-only fixture adapter. Exact future earlier-phase changes are documented in §9.2 of the review; none were made.
+- Documented transport compatibility matrix, trusted provenance boundary/non-promotion rules, multi-battery/AC/thermal relationship and primary-selection rules, unit/mapping classifications (safe now / explicit conversion / additional sampling / schema change / deferred), backward-compatibility guarantees, staged R2.3+ implementation sequence, and 14 unresolved risks/decisions.
+- Updated README and `project_structure.txt` only with R2.2 document references; R2.1 fixture-only guarantees and Phase 2/4 USB-only behavior remain unchanged. No live host/hardware access occurred; no R3/live acquisition was started.
+
+### 22.2 Verification
+
+- In-memory source-grounded checks confirmed: platform battery identity rejected by Phase 2 (`device.transport_not_usb`); R2.1 platform-battery capture validates but its Phase 2 adapter fails with no USB relabel; R2.1 `host_observed` claim rejected (`provenance.host_observed_forbidden`); direct supplied-metadata `kernel_reported` record remains accepted by legacy Phase 2 normalization (documented gap, not weakened or promoted by R2.1).
+- Referenced interfaces checked against 38 source files with no missing references; full suite **455 tests, OK (1 skipped)**, genuine exit **0**; focused R2.1 suite **36 tests, OK**, exit **0**; `git diff --check` exit **0**; no implementation/test/dependency changes; no host or hardware access; existing uncommitted work preserved; nothing staged, committed, pushed, stashed, reset, reverted, rebased, or amended.
+
+---
+
+## 23. R2.3 Provenance Trust Boundary and Reporting Integrity Addendum
+
+> This append-only entry records the R2.3 fixture-only/software-integrity milestone. Sections 1–22 remain historical and were not rewritten.
+
+### 23.1 Implemented boundary
+
+- Added `src/batteryos/reporting/provenance_trust.py` with explicit trust levels (`external_claim`, `validated_classification`, reserved unavailable `trusted_host_observation`), deterministic bounded claim scanning, kernel-claim quarantine, and trust summaries. No public `trusted=True` switch, forgeable constant, or metadata proof of host observation exists; `trusted_host_observation`/attestation status remains unavailable in R2.3.
+- `batteryos.reporting.inputs.prepare_evidence()` now scans external manifest/fixture evidence (including nested metadata and dataclass records), rejects `host_observed`/attestation/`hardware_validated` claims as invalid input, preserves original `kernel_reported` claims as diagnostics, and deep-copies/sanitizes the effective analysis manifest by replacing untrusted `kernel_reported` claims with `unknown`. Caller inputs remain unmodified. Valid synthetic/fixture/unknown workflows retain existing behavior.
+- `batteryos.reporting.pipeline` now emits additive `evidence_provenance["provenance_trust"]` metadata and candidate/baseline/overall trust fields; `hardware_observed`, `hardware_access_performed`, `trusted_host_observation`, and `hardware_validated` remain false for all R2.3 evidence, with visible quarantine warnings and original claim paths/classes preserved. Report schema version 1 remains backward-compatible; no wholesale R1 rewrite or historical report mutation occurred.
+- Downstream Phase 3/5/6 paths receive the conservatively sanitized effective manifest: untrusted kernel claims become `unknown` (or remain synthetic/mixed by existing rules), so baseline hardware-observation requirements, Phase 5 kernel evidence quality, and Phase 6 kernel-only/hard-safety gates cannot be satisfied by supplied metadata alone. Phase 1–6 source and existing tests were not modified.
+- `batteryos.integration.validation.validate_capture_bundle()` retains R2.1 schema v1 strictness and structured `host_observed` rejection, adds recursive `capture_metadata` forbidden-claim rejection, and continues rejecting structured `kernel_reported` as `provenance.invalid_class`. `phase2_adapter` acquisition metadata and `report_bridge` integration metadata carry `provenance_trust`; nested capture kernel text is retained as unverified diagnostics, not provenance evidence. `capture_to_json`/`report_to_json` round-trip trust status without any trusted-host true path.
+- Added `docs/provenance-trust-boundary.md`; updated README and `project_structure.txt` with R2.3 references and test counts. Added `tests/test_provenance_trust_boundary.py` (16 adversarial/regression tests) covering direct API/CLI host claims, nested metadata, forged trust/validation flags, kernel claims, unknown/mixed/replay, serialization, baseline/intelligence/policy propagation, valid R1/R2.1 workflows, and input immutability. No dependency changes, Phase 1–6 source changes, or existing technical test changes; R1 reporting and R2.1 integration trust wiring were extended as scoped. No live host, filesystem, hardware, subprocess, network, or control access occurred.
+
+### 23.2 Remaining trust limitations
+
+- Direct lower-level Phase 1–6 APIs (`telemetry.linux_validation`, `baseline`, `intelligence`, `policy`) retain their historical supplied-metadata behavior by backward-compatibility design; the trust boundary applies to `batteryos.reporting` and `batteryos.integration` ingestion/reporting. Future Phase 3/5/6 trusted-origin gating requires a separately reviewed change.
+- `trusted_host_observation` remains unavailable: no sealed live producer/attestation, session/allowlist binding, freshness, redaction, or TOCTOU implementation exists. A future producer must not be constructible from fixture JSON/ordinary booleans/metadata; see `docs/provenance-trust-boundary.md` §9.
+- Report trust metadata is additive classification, not cryptographic proof; external consumers can ignore it. `hardware_validated` remains false; no hardware/calibration validation claim is made.
+
+### 23.3 Verification
+
+- Focused R2.3 tests: **16 tests, OK**, exit **0**. Combined focused R2.3 + existing R1/R2.1 tests (`test_provenance_trust_boundary`, `test_reporting`, `test_capture_bundle`): **82 tests, OK**, exit **0**. Full unittest suite: **471 tests, OK (1 skipped)**, genuine Python process exit **0**. Compile checks (`py_compile`), `git diff --check`, static provenance-promotion audit, and scope checks passed; no Phase 1–6 source or existing test changes; existing uncommitted work preserved; nothing staged, committed, pushed, stashed, reset, reverted, rebased, or amended.
+
+---
+
+## 24. R2.4 Trust-Aware Analysis APIs and Downstream Gating Addendum
+
+> This append-only entry records the R2.4 software-only analysis-boundary milestone. Sections 1–23 remain historical and were not rewritten.
+
+### 24.1 Implemented boundary
+
+- Added `src/batteryos/reporting/trust_aware_analysis.py` with immutable `AnalysisTrustState` (frozen/slotted; host-observation/validation flags `init=False` false; `MappingProxyType` claim diagnostics; trusted trust-level construction rejected), result wrappers (`TrustAwareBaselineResult`, `TrustAwareComparisonResult`, `TrustAwareIntelligenceResult`, `TrustAwarePolicyResult`), structured `TrustBoundaryError`, and trust-aware APIs: `build_trust_aware_baseline_dataset`, `compare_trust_aware_run_to_baseline`, `analyze_trust_aware_battery_run`, `evaluate_trust_aware_policy`.
+- Trust-aware inputs are scanned for forbidden host/attestation/validation claims (raising structured errors) and defensively sanitized so untrusted `kernel_reported` becomes `unknown` before existing Phase 3/5/6 calculations. Existing calculations, thresholds, profiles, hysteresis/stability, runtime/condition logic, missing/unavailable handling, and safety invariants are reused; no parallel engine or Phase 1–6 source change was made. Output guards reject untrusted results claiming `hardware_observed=True`, `kernel_reported`, or kernel-level evidence.
+- Phase 3 baseline requirements (`require_hardware_observation`) cannot be satisfied by unverified metadata; useful fixture baselines remain available with explicit trust limitations. Phase 5 preserves valid fixture calculations while carrying trust state/limitations. Phase 6 requires a `TrustAwareIntelligenceResult`, rejects legacy reports/forged wrappers, and enforces `require_kernel_reported_for_safety=True` (recording requested/effective values and `trust_gate_enforced=True`); kernel-only safety evidence is denied without trusted host observation, while advisory-only/read-only/execution-false/hardware-validated-false flags remain invariant.
+- R1 `reporting.pipeline` now calls the trust-aware wrappers for baseline construction/comparison, intelligence, and policy; `analyze_trust_aware_report` is the explicit reporting entry point and accepts a protected `AnalysisTrustState`. R2.1 `report_bridge` calls it with capture-derived trust state. Existing report/capture formats, CLI behavior, and valid fixture workflows remain compatible with additive `provenance_trust`, `trust_limitations`, and trust-gate diagnostics.
+- Legacy Phase 1–6 entry points remain unchanged and metadata-trusting for backward compatibility (documented warning in `docs/trust-aware-analysis-apis.md`); no legacy fallback exists inside trust-aware wrappers. Added `tests/test_trust_aware_analysis.py` (18 focused tests) covering direct forged/nested provenance, baseline/intelligence/policy gating, replay/fixture/synthetic/unknown provenance, trust mutation/forgery, legacy-wrapper rejection, R1/R2.1 integration, serialization, input immutability, and legacy compatibility. Added `docs/trust-aware-analysis-apis.md`; updated README and `project_structure.txt`. No dependencies, live host access, filesystem collector, hardware, subprocess, network, or control action was added.
+
+### 24.2 Remaining limitations
+
+- Legacy direct Phase 1–6 APIs still accept supplied `kernel_reported` metadata and retain historical `hardware_observed`/kernel behavior; new integrations must use the trust-aware APIs/reporting boundary. Direct legacy use is documented as compatibility-only, not authenticated provenance.
+- Trusted host-observation attestation remains unavailable; `trusted_host_observation` is always false. Trust states are immutable in-process classifications, not cryptographic proof; forged/mutated states and legacy wrappers are rejected by secure entry points.
+- No live producer/session attestation, freshness, redaction, TOCTOU hardening, or hardware validation/calibration was implemented; future requirements are documented in `docs/trust-aware-analysis-apis.md` §12.
+
+### 24.3 Verification
+
+- Focused R2.4 tests: **18 tests, OK**, exit **0**. Combined focused R2.4 + R2.3/R1/R2.1 tests (`test_trust_aware_analysis`, `test_provenance_trust_boundary`, `test_reporting`, `test_capture_bundle`): **100 tests, OK**, exit **0**. Phase 3/5/6 regressions (`test_baseline_engine`, `test_battery_intelligence`, `test_battery_policy`): **122 tests, OK**, exit **0**. Full unittest suite: **489 tests, OK (1 skipped)**, genuine Python process exit **0**. Compile checks, `git diff --check`, static trust/legacy-fallback audit, and scope checks passed; no Phase 1–6 source or existing test changes; existing uncommitted work preserved; nothing staged, committed, pushed, stashed, reset, reverted, rebased, or amended.
+
+---
+
+## 25. R2.5 Transport-Neutral Canonical Telemetry Evaluation Addendum
+
+> This append-only entry records the R2.5 fixture-only canonical evaluation milestone. Sections 1–24 remain historical and were not rewritten.
+
+### 25.1 Implemented boundary
+
+- Added `src/batteryos/integration/canonical_evaluation.py` with `evaluate_canonical_capture()` (alias `evaluate_transport_neutral_capture`), immutable canonical result/source/record models, `canonical_result_to_json()`, and explicit `CanonicalEvaluationResult.to_benchmark_manifest()` conversion. It validates the supplied R2.1 fixture bundle, reuses `convert_record_measurements()`/canonical field/unit/range rules/`analyze_sampling()`, normalizes timestamps, preserves source/record provenance/transport/source-root diagnostics, and evaluates canonical telemetry independently of transport labels. It never calls Phase 2 `check_device_eligibility()`, `validate_telemetry()`, or `evaluate_fixture_telemetry()`.
+- Results distinguish `evaluated`, `partial`, `invalid`, `unsupported`, and `unavailable`; missing/unavailable values remain `None` (never zero-filled); unknown/malformed fields remain structured issues; unknown transport labels are preserved with warnings and `transport_support="not_claimed"` (no transport-support or hardware-support claim). All safety flags remain false: `hardware_observed`, `hardware_validated`, `host_access_performed`, `trusted_host_observation`; `read_only=True`, `advisory_only=True`, `execution_performed=False`.
+- Added additive R2.1 bridge branch in `report_bridge.py`: exactly one supplied `role="battery"`, `device_kind="battery"` source with transport `platform` or `acpi` is evaluated canonically, converted to a benchmark manifest with explicit workload/run/test metadata, and reported through R2.4 `analyze_trust_aware_report()`. Existing USB fixture flow still uses `adapt_capture_to_phase2()`/Phase 2 eligibility unchanged; other non-USB labels keep existing compatibility behavior and remain deferred for bridge integration. `CaptureBridgeResult` carries optional `canonical_evaluation` plus `integration_metadata["canonical_evaluation"]` summary.
+- Added `tests/test_canonical_evaluation.py` (13 focused tests) covering transport-label equivalence, USB eligibility non-bypass, Phase 2 rejection preservation, fixture/synthetic/replay/unknown provenance, missing/partial/unavailable/unsupported/invalid states, unknown/malformed fields, unit/alias conversion, multi-source selection/immutability, forged host claims, serialization/safety flags, R2.4 downstream consumption, and static no-USB-evaluator call checks. Added nested trust-state immutability hardening/tests (`AnalysisTrustState` deep-freezes nested mappings/sequences; serialization returns defensive copies).
+- Added `docs/transport-neutral-telemetry-evaluation.md`; updated README and `project_structure.txt`. No Phase 1–6 source, existing test, dependency, live host, filesystem collector, hardware, subprocess, network, or control action changes.
+
+### 25.2 Remaining limitations
+
+- Canonical evaluation is fixture-only software evaluation; it does not implement live platform/ACPI acquisition, allowlisting, session attestation, or hardware validation. Transport-neutral does not mean all transports are supported.
+- Only `platform`/`acpi` battery captures have a safe R2.1 bridge branch in R2.5; other non-USB transport labels remain canonical-evaluable but are not integrated into the R1 bridge and do not bypass Phase 2 USB eligibility.
+- Deferred R2.2 mapping limitations (signed current direction, charge/health derivation, multi-zone thermal modeling, backlight ratio, stateful CPU utilization) remain deferred; trusted host attestation remains unavailable.
+- Trust-state immutability is ordinary in-process Python immutability (frozen/slotted state, deeply read-only mappings/sequences, defensive serialization), not cryptographic security.
+
+### 25.3 Verification
+
+- Focused R2.5 tests: **13 tests, OK**, exit **0**. Combined focused R2.5 + R2.3/R1/R2.1/R2.4 tests: **113 tests, OK**, exit **0**. Phase 2/4 regressions (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**. Full unittest suite: **502 tests, OK (1 skipped)**, genuine Python process exit **0**. Compile checks, `git diff --check`, static safety/USB-gate/trust-aware-fallback audits, and scope checks passed; no Phase 1–6 source or existing test changes; existing uncommitted work preserved; nothing staged, committed, pushed, stashed, reset, reverted, rebased, or amended.

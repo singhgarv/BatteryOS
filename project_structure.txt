@@ -1,44 +1,223 @@
-batteryos/
+# BatteryOS (GBat) repository structure
+# Reconciled through R2.5. Phase 2-6 are preserved in local commits on main (not pushed).
+# R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
+# R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation.
+# Directories marked "legacy" are outside the telemetry-first P1-P6 core.
+
+GBat/
+├── .gitignore
 ├── README.md
-├── pyproject.toml
+├── battery-os-spec.md                    # original concept + 13-phase specification roadmap
+├── pyproject.toml                        # package metadata and console scripts
+├── project_structure.txt
+├── main.py / runtime.py                  # legacy interactive entry points
 ├── config/
-│   ├── defaults.json
-│   └── power_profiles.json              # legacy prototype configuration
+│   ├── __init__.py
+│   ├── defaults.json                     # legacy laptop/thermal defaults
+│   └── power_profiles.json               # legacy profile display values
 ├── src/
 │   └── batteryos/
-│       ├── cli/
-│       │   ├── battery_d.py
-│       │   └── batteryctl.py
-│       ├── benchmark/
+│       ├── __init__.py
+│       ├── benchmark/                    # P1 benchmark validation/analysis (committed)
+│       │   ├── __init__.py
 │       │   ├── analysis.py
 │       │   ├── environment.py
 │       │   ├── store.py
+│       │   ├── validation.py
 │       │   └── workloads.py
+│       ├── baseline/                     # P3 controlled baseline engine
+│       │   ├── __init__.py
+│       │   ├── builder.py
+│       │   ├── comparison.py
+│       │   ├── conditions.py
+│       │   ├── model.py
+│       │   ├── quality.py
+│       │   ├── report.py
+│       │   └── statistics.py
+│       ├── integration/                  # R2.1 fixture-only capture bundle + Phase2/R1 bridge
+│       │   ├── __init__.py
+│       │   ├── canonical_evaluation.py   # R2.5 transport-neutral canonical telemetry evaluation
+│       │   ├── mappings.py
+│       │   ├── models.py
+│       │   ├── phase2_adapter.py
+│       │   ├── report_bridge.py
+│       │   ├── serialization.py
+│       │   └── validation.py
+│       ├── intelligence/                 # P5 battery intelligence engine
+│       │   ├── __init__.py
+│       │   ├── anomalies.py
+│       │   ├── assessment.py
+│       │   ├── condition.py
+│       │   ├── insights.py
+│       │   ├── models.py
+│       │   ├── report.py
+│       │   ├── runtime.py
+│       │   └── thresholds.py
+│       ├── policy/                       # P6 advisory policy engine (no execution)
+│       │   ├── __init__.py
+│       │   ├── engine.py
+│       │   ├── models.py
+│       │   ├── profiles.py
+│       │   ├── stability.py
+│       │   └── thresholds.py
+│       ├── reporting/                    # R1 fixture-first Phase 1-6 composition/reporting
+│       │   ├── __init__.py
+│       │   ├── inputs.py
+│       │   ├── models.py
+│       │   ├── pipeline.py
+│       │   ├── provenance_trust.py       # R2.3 external-claim/quarantine trust boundary
+│       │   ├── trust_aware_analysis.py   # R2.4 trust-aware Phase 3/5/6 API boundary
+│       │   └── serialization.py
+│       ├── cli/
+│       │   ├── __init__.py
+│       │   ├── battery_d.py
+│       │   ├── batteryctl.py
+│       │   ├── capture_cli.py            # standalone battery-capture CLI (explicit fixture JSON only)
+│       │   └── report_cli.py             # standalone battery-report CLI (explicit files only)
 │       ├── daemon/
+│       │   ├── __init__.py
 │       │   └── service.py
 │       ├── hardware/
-│       │   └── profile.py                # read-only current profile probe
+│       │   ├── __init__.py
+│       │   └── profile.py                # read-only powerprofilesctl get probe
 │       ├── logging/
+│       │   ├── __init__.py
 │       │   └── events.py
+│       ├── simulation/                   # standalone simulation-only policy
+│       │   ├── __init__.py
+│       │   ├── policy.py
+│       │   └── runner.py
 │       └── telemetry/
-│           └── collector.py
-├── tests/                                # legacy, telemetry, benchmark, validation tests
-├── sensors/                              # reusable, mockable Linux readers
-├── thermal/                              # read-only telemetry reused by core
-├── scripts/
-│   ├── build_ubuntu_live_image.py        # deferred packaging; not used by daemon
-│   └── validate_linux_hardware.py       # read-only interface inventory
+│           ├── __init__.py
+│           ├── collector.py              # core daemon uses legacy read-only sensors
+│           ├── linux_validation/         # P2 fixture-only validation/normalization
+│           │   ├── __init__.py
+│           │   ├── acquisition.py
+│           │   ├── devices.py
+│           │   ├── model.py
+│           │   ├── normalize.py
+│           │   ├── parser.py
+│           │   └── validation.py
+│           └── linux_acquisition/        # P4 read-only backend, live gate disabled
+│               ├── __init__.py
+│               ├── acquisition.py
+│               ├── attributes.py
+│               ├── config.py
+│               ├── conversion.py
+│               ├── mapping.py
+│               ├── records.py
+│               └── timestamps.py
+├── tests/                                # 27 unittest files, 502 tests total (1 skipped on Windows)
+│   ├── test_benchmark.py
+│   ├── test_benchmark_validation.py
+│   ├── test_linux_telemetry_validation.py
+│   ├── test_baseline_engine.py
+│   ├── test_linux_telemetry_acquisition.py
+│   ├── test_battery_intelligence.py
+│   ├── test_battery_policy.py
+│   ├── test_reporting.py                 # R1 fixture-first reporting integration/CLI tests
+│   ├── test_capture_bundle.py            # R2.1 capture contract/adapter/bridge/CLI/safety tests
+│   ├── test_provenance_trust_boundary.py # R2.3 trust/provenance adversarial tests
+│   ├── test_trust_aware_analysis.py      # R2.4 trust-aware API/gating/bypass tests
+│   ├── test_canonical_evaluation.py      # R2.5 canonical transport-neutral evaluation tests
+│   ├── test_apps.py
+│   ├── test_battery_sensor.py
+│   ├── test_batteryos_telemetry.py
+│   ├── test_boot_flow.py
+│   ├── test_browser.py
+│   ├── test_idle_sleep.py
+│   ├── test_laptop_policy.py
+│   ├── test_linux_validation.py
+│   ├── test_packaging.py
+│   ├── test_policy_simulation.py
+│   ├── test_policy_simulation_runner.py
+│   ├── test_power_profiles.py
+│   ├── test_settings_app.py
+│   ├── test_telemetry.py
+│   └── test_thermal.py
 ├── docs/
+│   ├── PROJECT_STATUS_AND_ARCHITECTURE.md
+│   ├── battery-baseline-protocol.md
+│   ├── battery-intelligence-engine.md
+│   ├── battery-policy-engine.md
+│   ├── batteryos-integration-report.md   # R1 reporting layer architecture/input/schema/CLI
+│   ├── controlled-battery-baseline-engine.md
+│   ├── linux-capture-bundle-contract.md   # R2.1 fixture-only capture contract/Phase2/R1 bridge/CLI
+│   ├── provenance-trust-boundary.md       # R2.3 provenance trust levels/ingestion/reporting boundary
+│   ├── trust-aware-analysis-apis.md       # R2.4 legacy vs trust-aware APIs and Phase 3/5/6 gating
+│   ├── linux-read-only-integration-design.md # R2.0 read-only Linux integration design/safety contract
+│   ├── transport-neutral-telemetry-architecture.md # R2.2 transport-neutral architecture/compatibility review
+│   ├── transport-neutral-telemetry-evaluation.md # R2.5 canonical evaluation boundary/transport separation
+│   ├── linux-telemetry-acquisition.md
+│   ├── linux-telemetry-validation.md
 │   └── mx-linux-v0.3-validation.md
+├── scripts/
+│   ├── build_ubuntu_live_image.py        # deferred root-required packaging; not runtime
+│   ├── run_policy_simulation.py          # synthetic simulation runner
+│   └── validate_linux_hardware.py        # read-only interface inventory
 ├── packaging/
 │   └── ubuntu-live/                      # deferred Ubuntu/Casper prototype
-├── shell/                                # legacy custom prompt; not BatteryOS core
-├── ui/                                   # legacy taskbar; not BatteryOS core
-├── commands/                             # legacy command routing
+│       ├── README.md
+│       └── config/
+│           ├── hooks/live/0100-battery-os.hook.chroot
+│           ├── includes.chroot/etc/skel/.profile
+│           ├── includes.chroot/etc/systemd/system/getty@tty1.service.d/override.conf
+│           ├── includes.chroot/usr/local/bin/battery-os
+│           └── package-lists/battery-os.list.chroot
+├── sensors/                              # legacy/shared read-only Linux readers
+│   ├── __init__.py
+│   ├── battery.py
+│   ├── charging.py
+│   ├── health.py
+│   └── telemetry.py
+├── thermal/                              # legacy monitor + state-changing profile manager
+│   ├── __init__.py
+│   ├── limits.py
+│   ├── manager.py
+│   └── monitor.py
+├── power/                                # legacy profiles/idle; state changes via thermal backend
+│   ├── __init__.py
+│   ├── automatic.py
+│   ├── idle.py
+│   ├── laptop_profile.py
+│   ├── modes.py
+│   ├── policies.py
+│   └── profile_manager.py
+├── settings/                             # legacy settings; backlight writer changes sysfs
+│   ├── __init__.py
+│   ├── app.py
+│   ├── backlight.py
+│   ├── battery.py
+│   ├── display.py
+│   ├── network.py
+│   └── power.py
+├── boot/                                 # legacy sleep/shutdown controllers
+│   ├── __init__.py
+│   ├── session.py
+│   ├── shutdown.py
+│   ├── sleep.py
+│   └── startup.py
+├── system/
+│   ├── __init__.py
+│   ├── boot.py
+│   └── status.py
+├── commands/
+│   ├── __init__.py
+│   ├── actions.py
+│   └── registry.py
+├── shell/                                # legacy interactive shell + host-changing commands
+│   ├── __init__.py
+│   ├── commands.py
+│   ├── help.py
+│   ├── main.py
+│   └── router.py
 ├── apps/                                 # legacy notes/browser prototype
-├── settings/                             # legacy settings UI plus backlight reader
-├── power/                                # legacy policy prototype; not used to apply daemon policy
-├── boot/                                 # legacy lifecycle prototype
-├── system/                               # legacy status/startup facade
-├── main.py                               # legacy CLI entry point
-└── runtime.py                            # legacy CLI entry point
+│   ├── __init__.py
+│   ├── browser.py
+│   ├── launcher.py
+│   └── notes.py
+└── ui/                                   # legacy taskbar/status rendering
+    ├── __init__.py
+    ├── render.py
+    ├── stats.py
+    └── taskbar.py

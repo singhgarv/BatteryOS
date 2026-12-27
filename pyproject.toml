@@ -12,6 +12,8 @@ dependencies = []
 [project.scripts]
 "battery-d" = "batteryos.cli.battery_d:main"
 batteryctl = "batteryos.cli.batteryctl:main"
+battery-report = "batteryos.cli.report_cli:main"
+battery-capture = "batteryos.cli.capture_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = ".", batteryos = "src/batteryos"}
@@ -22,9 +24,11 @@ packages = [
   "batteryos.cli",
   "batteryos.daemon",
   "batteryos.hardware",
+  "batteryos.integration",
   "batteryos.intelligence",
   "batteryos.logging",
   "batteryos.policy",
+  "batteryos.reporting",
   "batteryos.simulation",
   "batteryos.telemetry",
   "batteryos.telemetry.linux_acquisition",
