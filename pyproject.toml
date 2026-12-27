@@ -38,6 +38,7 @@ packages = [
   "batteryos.telemetry",
   "batteryos.telemetry.linux_acquisition",
   "batteryos.telemetry.linux_validation",
+  "batteryos.validation_readiness",
   "apps",
   "boot",
   "commands",

@@ -1,0 +1,221 @@
+"""Readiness outcomes, prerequisite states, failure classifications and notes.
+
+These constants are shared by the R3.7 models, adapters, evaluator and strict
+validator. They are purely descriptive software-level classifications.
+"""
+
+from collections.abc import Iterable
+
+VALIDATION_READINESS_SCOPE = "r3_7_offline_software_readiness_only"
+READINESS_ID_PREFIX = "r3_readiness_"
+READINESS_LIMITATION_NOTE = (
+    "R3.7 is an offline software-level readiness assessment over synthetic "
+    "R3.1--R3.6 artifacts. A ready_for_future_validation result does not mean "
+    "hardware was observed or validated, a Linux host or evidence origin is "
+    "trusted, hardware access is approved, authenticity was verified, or "
+    "execution is authorized. Any future validation phase remains separately "
+    "authorized and gated."
+)
+READINESS_SCOPE_NOTE = (
+    "Assessment scope is limited to structural validity, policy/session/evidence/"
+    "report consistency, safety-invariant preservation, traceability and "
+    "unsupported-claim rejection for supplied offline synthetic artifacts."
+)
+
+OUTCOME_READY = "ready_for_future_validation"
+OUTCOME_NOT_READY = "not_ready"
+OUTCOME_BLOCKED = "blocked"
+OUTCOME_INVALID_INPUT = "invalid_input"
+READINESS_OUTCOMES = (
+    OUTCOME_READY,
+    OUTCOME_NOT_READY,
+    OUTCOME_BLOCKED,
+    OUTCOME_INVALID_INPUT,
+)
+
+STATUS_SATISFIED = "satisfied"
+STATUS_MISSING = "missing"
+STATUS_UNAVAILABLE = "unavailable"
+STATUS_INVALID = "invalid"
+STATUS_FAILED = "failed"
+STATUS_INCOMPLETE = "incomplete"
+STATUS_NOT_EVALUATED = "not_evaluated"
+REQUIREMENT_STATUSES = (
+    STATUS_SATISFIED,
+    STATUS_MISSING,
+    STATUS_UNAVAILABLE,
+    STATUS_INVALID,
+    STATUS_FAILED,
+    STATUS_INCOMPLETE,
+    STATUS_NOT_EVALUATED,
+)
+
+FAILURE_PREREQUISITE_MISSING = "prerequisite.missing"
+FAILURE_PREREQUISITE_UNAVAILABLE = "prerequisite.unavailable"
+FAILURE_PREREQUISITE_INCOMPLETE = "prerequisite.incomplete"
+FAILURE_STRUCTURE_MALFORMED = "structure.malformed"
+FAILURE_UNKNOWN_FIELD = "structure.unknown_field"
+FAILURE_RESOURCE_LIMIT = "resource.limit_exceeded"
+FAILURE_COMPONENT_ERROR = "component.evaluation_error"
+FAILURE_CONTRACT_INVALID = "contract.invalid"
+FAILURE_CONTRACT_INCONSISTENT = "contract.inconsistent"
+FAILURE_POLICY_INVALID = "policy.invalid"
+FAILURE_POLICY_INCONSISTENT = "policy.inconsistent"
+FAILURE_POLICY_DENIED = "policy.denied"
+FAILURE_POLICY_APPROVAL = "approval.failure"
+FAILURE_READER_INVALID = "reader.invalid"
+FAILURE_READER_INCONSISTENT = "reader.inconsistent"
+FAILURE_SESSION_INVALID = "session.invalid"
+FAILURE_SESSION_INCONSISTENT = "session.inconsistent"
+FAILURE_SESSION_FAILED = "session.failed"
+FAILURE_SESSION_PARTIAL = "session.partial"
+FAILURE_SESSION_CANCELLED = "session.cancelled"
+FAILURE_SESSION_DEADLINE_EXPIRED = "session.deadline_expired"
+FAILURE_SESSION_EMPTY = "session.empty"
+FAILURE_SESSION_RESOURCE_LIMIT = "session.resource_limit_exceeded"
+FAILURE_EVIDENCE_INVALID = "evidence.invalid"
+FAILURE_EVIDENCE_INCOMPLETE = "evidence.incomplete"
+FAILURE_EVIDENCE_MISSING = "evidence.missing"
+FAILURE_EVIDENCE_DUPLICATE = "evidence.duplicate"
+FAILURE_EVIDENCE_CONFLICT = "evidence.conflicting_identity"
+FAILURE_EVIDENCE_DIGEST_MISMATCH = "evidence.digest_mismatch"
+FAILURE_EVIDENCE_TAMPERED = "evidence.tampered"
+FAILURE_EVIDENCE_UNVERIFIABLE = "evidence.unverifiable"
+FAILURE_EVIDENCE_UNTRACED = "evidence.untraced"
+FAILURE_EVIDENCE_PROVENANCE = "evidence.invalid_provenance"
+FAILURE_EVIDENCE_VALIDATION_MISMATCH = "evidence.validation_mismatch"
+FAILURE_EVIDENCE_SESSION_INCONSISTENT = "evidence.session_inconsistent"
+FAILURE_EVIDENCE_MEASUREMENT_MISMATCH = "evidence.measurement_mismatch"
+FAILURE_REPORT_VALIDATION = "report.validation_failed"
+FAILURE_REPORT_TAMPERED = "report.tampered"
+FAILURE_REPORT_IDENTITY_MISMATCH = "report.identity_mismatch"
+FAILURE_REPORT_TRACEABILITY = "report.traceability_broken"
+FAILURE_REPORT_SESSION_INCONSISTENT = "report.session_inconsistent"
+FAILURE_REPORT_EVIDENCE_INCONSISTENT = "report.evidence_inconsistent"
+FAILURE_REPORT_POLICY_INCONSISTENT = "report.policy_inconsistent"
+FAILURE_REPORT_NOT_READY = "report.not_ready"
+FAILURE_SAFETY_FLAG_MODIFIED = "safety.flag_modified"
+FAILURE_SAFETY_INVARIANT = "safety.invariant_violation"
+FAILURE_TRUST_UNSUPPORTED_CLAIM = "trust.unsupported_claim"
+FAILURE_TRUST_AUTHENTICITY_UNAVAILABLE = "trust.authenticity_unavailable"
+FAILURE_IDENTITY_CONFLICT = "identity.conflict"
+FAILURE_TIMESTAMP_CONFLICT = "timestamp.conflict"
+
+FAILURE_CLASSIFICATIONS = (
+    FAILURE_PREREQUISITE_MISSING,
+    FAILURE_PREREQUISITE_UNAVAILABLE,
+    FAILURE_PREREQUISITE_INCOMPLETE,
+    FAILURE_STRUCTURE_MALFORMED,
+    FAILURE_UNKNOWN_FIELD,
+    FAILURE_RESOURCE_LIMIT,
+    FAILURE_COMPONENT_ERROR,
+    FAILURE_CONTRACT_INVALID,
+    FAILURE_CONTRACT_INCONSISTENT,
+    FAILURE_POLICY_INVALID,
+    FAILURE_POLICY_INCONSISTENT,
+    FAILURE_POLICY_DENIED,
+    FAILURE_POLICY_APPROVAL,
+    FAILURE_READER_INVALID,
+    FAILURE_READER_INCONSISTENT,
+    FAILURE_SESSION_INVALID,
+    FAILURE_SESSION_INCONSISTENT,
+    FAILURE_SESSION_FAILED,
+    FAILURE_SESSION_PARTIAL,
+    FAILURE_SESSION_CANCELLED,
+    FAILURE_SESSION_DEADLINE_EXPIRED,
+    FAILURE_SESSION_EMPTY,
+    FAILURE_SESSION_RESOURCE_LIMIT,
+    FAILURE_EVIDENCE_INVALID,
+    FAILURE_EVIDENCE_INCOMPLETE,
+    FAILURE_EVIDENCE_MISSING,
+    FAILURE_EVIDENCE_DUPLICATE,
+    FAILURE_EVIDENCE_CONFLICT,
+    FAILURE_EVIDENCE_DIGEST_MISMATCH,
+    FAILURE_EVIDENCE_TAMPERED,
+    FAILURE_EVIDENCE_UNVERIFIABLE,
+    FAILURE_EVIDENCE_UNTRACED,
+    FAILURE_EVIDENCE_PROVENANCE,
+    FAILURE_EVIDENCE_VALIDATION_MISMATCH,
+    FAILURE_EVIDENCE_SESSION_INCONSISTENT,
+    FAILURE_EVIDENCE_MEASUREMENT_MISMATCH,
+    FAILURE_REPORT_VALIDATION,
+    FAILURE_REPORT_TAMPERED,
+    FAILURE_REPORT_IDENTITY_MISMATCH,
+    FAILURE_REPORT_TRACEABILITY,
+    FAILURE_REPORT_SESSION_INCONSISTENT,
+    FAILURE_REPORT_EVIDENCE_INCONSISTENT,
+    FAILURE_REPORT_POLICY_INCONSISTENT,
+    FAILURE_REPORT_NOT_READY,
+    FAILURE_SAFETY_FLAG_MODIFIED,
+    FAILURE_SAFETY_INVARIANT,
+    FAILURE_TRUST_UNSUPPORTED_CLAIM,
+    FAILURE_TRUST_AUTHENTICITY_UNAVAILABLE,
+    FAILURE_IDENTITY_CONFLICT,
+    FAILURE_TIMESTAMP_CONFLICT,
+)
+
+INVALID_INPUT_FAILURE_CLASSIFICATIONS = frozenset(
+    {
+        FAILURE_STRUCTURE_MALFORMED,
+        FAILURE_UNKNOWN_FIELD,
+        FAILURE_RESOURCE_LIMIT,
+        FAILURE_COMPONENT_ERROR,
+        FAILURE_CONTRACT_INVALID,
+        FAILURE_CONTRACT_INCONSISTENT,
+        FAILURE_POLICY_INVALID,
+        FAILURE_POLICY_INCONSISTENT,
+        FAILURE_READER_INVALID,
+        FAILURE_READER_INCONSISTENT,
+        FAILURE_SESSION_INCONSISTENT,
+        FAILURE_EVIDENCE_MISSING,
+        FAILURE_EVIDENCE_DUPLICATE,
+        FAILURE_EVIDENCE_CONFLICT,
+        FAILURE_EVIDENCE_DIGEST_MISMATCH,
+        FAILURE_EVIDENCE_TAMPERED,
+        FAILURE_EVIDENCE_UNVERIFIABLE,
+        FAILURE_EVIDENCE_UNTRACED,
+        FAILURE_EVIDENCE_PROVENANCE,
+        FAILURE_EVIDENCE_VALIDATION_MISMATCH,
+        FAILURE_EVIDENCE_SESSION_INCONSISTENT,
+        FAILURE_EVIDENCE_MEASUREMENT_MISMATCH,
+        FAILURE_REPORT_VALIDATION,
+        FAILURE_REPORT_TAMPERED,
+        FAILURE_REPORT_IDENTITY_MISMATCH,
+        FAILURE_REPORT_TRACEABILITY,
+        FAILURE_REPORT_SESSION_INCONSISTENT,
+        FAILURE_REPORT_EVIDENCE_INCONSISTENT,
+        FAILURE_REPORT_POLICY_INCONSISTENT,
+        FAILURE_SAFETY_FLAG_MODIFIED,
+        FAILURE_SAFETY_INVARIANT,
+        FAILURE_TRUST_UNSUPPORTED_CLAIM,
+        FAILURE_IDENTITY_CONFLICT,
+        FAILURE_TIMESTAMP_CONFLICT,
+    }
+)
+
+STATUS_PRIORITY = {
+    STATUS_INVALID: 0,
+    STATUS_MISSING: 1,
+    STATUS_UNAVAILABLE: 2,
+    STATUS_FAILED: 3,
+    STATUS_INCOMPLETE: 4,
+    STATUS_NOT_EVALUATED: 5,
+    STATUS_SATISFIED: 6,
+}
+
+
+def determine_outcome(statuses: Iterable[str], failures: Iterable[str]) -> str:
+    """Map requirement states/failures to one deterministic readiness outcome."""
+    status_set = set(statuses)
+    failure_set = set(failures)
+    if STATUS_INVALID in status_set or (
+        failure_set & INVALID_INPUT_FAILURE_CLASSIFICATIONS
+    ):
+        return OUTCOME_INVALID_INPUT
+    if STATUS_MISSING in status_set or STATUS_UNAVAILABLE in status_set:
+        return OUTCOME_BLOCKED
+    if STATUS_FAILED in status_set or STATUS_INCOMPLETE in status_set:
+        return OUTCOME_NOT_READY
+    if STATUS_NOT_EVALUATED in status_set:
+        return OUTCOME_BLOCKED
+    return OUTCOME_READY
