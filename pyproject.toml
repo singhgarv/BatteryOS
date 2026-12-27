@@ -20,6 +20,7 @@ package-dir = {"" = ".", batteryos = "src/batteryos"}
 packages = [
   "batteryos",
   "batteryos.acquisition_contract",
+  "batteryos.acquisition_policy",
   "batteryos.baseline",
   "batteryos.benchmark",
   "batteryos.cli",

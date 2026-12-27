@@ -251,6 +251,10 @@ R3.0 is a design-and-documentation-only milestone. [docs/r3-acquisition-readines
 
 R3.1 adds the pure software-contract package `batteryos.acquisition_contract` for future acquisition: immutable source/device/session identities, versioned measurement and freshness records, explicit missing/unavailable/malformed/invalid/partial states, strict reference/unit/timestamp/metadata validation, deterministic strict JSON serialization, nested immutability, and no trusted-host-observation minting. It reuses R2 validation and trust boundaries and performs no live acquisition, filesystem/device/hardware access, USB discovery, subprocess, network, control, attestation, or execution; R3.2+ remains deferred. See [docs/r3-acquisition-contract.md](docs/r3-acquisition-contract.md).
 
+## Acquisition Policy, Allowlist and Approval Model (R3.2)
+
+R3.2 adds the offline `batteryos.acquisition_policy` package: immutable versioned policy, explicit allowlist/denied-interface and scoped approval models, synthetic request contracts, deterministic fail-closed evaluation with explicit decisions/reason codes, and strict JSON serialization. It reuses R2 validation/metadata/trust boundaries, keeps all seven safety invariants plus `grants_hardware_access=False` fixed, and performs no filesystem/path resolution, symlink/TOCTOU enforcement, host/hardware access, acquisition, control, or OS permission grant. Source paths/roots are descriptive policy metadata only; R3.3+ remains deferred. See [docs/r3-acquisition-policy.md](docs/r3-acquisition-policy.md).
+
 ## V0.3 Linux Hardware Validation
 
 The development workspace runs on Windows, not the MX Linux USB. No real MX/MSI hardware interfaces have been inspected here, and no Linux hardware validation is claimed. The read-only inventory script and manual MX checklist are at [docs/mx-linux-v0.3-validation.md](docs/mx-linux-v0.3-validation.md). They collect observed interfaces, run a 2–5 minute idle benchmark, and explicitly skip automated CPU stress because no safe CPU workload is implemented.
@@ -276,7 +280,7 @@ The eight-item list below is the original high-level roadmap. It is not the same
 
 ## Legacy Prototype
 
-The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 536-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
+The older `shell/`, `ui/`, `apps/`, `settings/`, and related command handlers implement a custom prompt, taskbar, notes/browser actions, and prototype power controls. They are retained during migration for compatibility with the original project baseline (the historical 72-test baseline has grown to the current 547-test suite, with 1 skipped on Windows), but are out of the telemetry-first core and should not be expanded.
 
 The legacy prototype contains **state-changing commands that are not part of, and are not gated by, the Phase 6 advisory policy engine**:
 

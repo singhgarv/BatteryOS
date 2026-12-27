@@ -1255,3 +1255,34 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - Phase 2/4 regressions (`test_linux_telemetry_validation`, `test_linux_telemetry_acquisition`): **96 tests, OK (1 skipped)**, exit **0**.
 - Full unittest suite: **536 tests, OK (1 skipped)**, genuine Python process exit **0**.
 - `py_compile`, `git diff --check`, static safety/acquisition-boundary audits, documentation consistency checks, and staged secret audit: exit **0** / **0 findings**. No R2 source behavior, existing test, Phase 2 USB gate, dependency, live host, hardware, or control changes; R3.1 stops here.
+
+---
+
+## 30. R3.2 Acquisition Policy, Allowlist and Approval Model Addendum
+
+> This append-only entry records the R3.2 offline policy milestone. Sections 1–29 remain historical and were not rewritten; no live acquisition, filesystem/host access, hardware access, execution, or OS permission mechanism is implemented.
+
+### 30.1 Implemented policy boundary
+
+- Added package `src/batteryos/acquisition_policy/` with `models.py`, `validation.py`, `evaluator.py`, `serialization.py`, and `__init__.py`, and added the package to `pyproject.toml`. It is pure, deterministic, in-memory policy/allowlist/approval representation and evaluation only; no filesystem, path-resolution, device, hardware, network, subprocess, acquisition executor, or control functionality exists.
+- Policy contract: immutable versioned `AcquisitionPolicy` with policy ID/version (R3.2 supports `policy_version=1`), permitted modes/device kinds/source kinds/metrics/interfaces, allowlist IDs, descriptive source roots, explicit sampling interval/session duration/measurement/payload limits, require-approval flag, validity window, bounded metadata, strict unknown-field rejection, bounded limits, duplicate/ambiguous permission rejection, and fail-closed unknown schema/policy versions.
+- Allowlist contract: `AcquisitionAllowlist` and `AcquisitionAllowlistEntry` with named interface IDs, metric/device/source scope, expected format/unit, explicit denied interfaces/entries, descriptive `source_root`/`source_paths` metadata only (lexically filtered, never opened/resolved), deny-wins conflict rejection, and policy-to-allowlist consistency checks. No filesystem security is claimed; lexical checks cannot provide containment/symlink/TOCTOU security.
+- Approval contract: immutable scoped `AcquisitionApproval` with operation/policy version/issuing-authority label/creation-expiry/target scope/status/revocation state; statuses `not_requested`, `pending`, `approved`, `denied`, `expired`, `revoked`; state-conflict/revocation conflicts rejected; approval is non-transferable across policy/operation/device/source/metric/interface scopes and is an offline representation only (no authentication, real authorization, or OS permission grant).
+- Evaluator: pure `evaluate_acquisition_request` (aliases `evaluate_acquisition_policy`, `evaluate_policy_request`) returns deterministic `allowed`, `denied`, `approval_required`, `invalid_request`, `approval_expired` or `approval_revoked` decisions with explicit reason codes, checking request/policy/allowlist validity, policy version/validity, scope/limits, allowlist deny/scope/format/unit rules and approval scope/expiry/revocation. Invalid/ambiguous/adversarial inputs fail closed; live modes always require approval when otherwise permitted.
+- Validation/serialization/trust: strict keys, bounded identifiers/lists/metadata depth/nodes/string/key lengths, non-finite rejection, R2 metadata/external-claim checks, nested immutability, defensive exports, deterministic strict JSON (`allow_nan=False`, sorted keys, trailing newline), strict JSON decode errors for malformed/non-finite/deep input; all seven safety invariants plus `grants_hardware_access=False`/`offline_only=True` fixed; no constructor/JSON path mints trusted host observation or hardware authorization.
+- Added `tests/test_acquisition_policy.py` (11 focused offline tests) covering valid construction/round trips, safety invariants, unknown schema/policy versions/fields, invalid identifiers/limits/formats/units, allowlist deny/conflicts, policy consistency, scope/limit mismatches, approval states/expiry/revocation/conflicts, policy-version/scope mismatches, malformed/deep/oversized/cyclic metadata, nested immutability, malformed/non-finite JSON, descriptive source roots, deterministic/fail-closed evaluation, and adversarial malformed objects.
+- Added `docs/r3-acquisition-policy.md`; updated README and `project_structure.txt` without rewriting historical milestone entries.
+
+### 30.2 Deferred functionality and limitations
+
+- R3.2 is offline policy/approval contract only: no live or simulated reader, filesystem reader/canonicalization/descriptor operations, symlink/TOCTOU enforcement, device discovery/USB access, execution, daemon, attestation, R2.4/R1 bridge, transport expansion, power-management or system control. R3.3+ remains unimplemented.
+- Approval records and allowlist/root metadata do not authenticate an authority, prove device existence, grant OS permissions, establish filesystem containment, or authorize hardware access. A later separately reviewed R3.3+ design and explicit Gate A–E approvals remain required before any live acquisition.
+
+### 30.3 Verification
+
+- Focused R3.2 tests (`test_acquisition_policy`): **11 tests, OK**, genuine Python process exit **0**.
+- R3.1 acquisition contract tests (`test_acquisition_contract`): **15 tests, OK**, exit **0**.
+- Relevant R2 regression tests (`test_capture_bundle`, `test_canonical_evaluation`, `test_provenance_trust_boundary`, `test_trust_aware_analysis`, `test_reporting`, `test_integration_boundary_hardening`, `test_r2_architecture_closure`): **132 tests, OK**, exit **0**.
+- Full unittest suite: **547 tests, OK (1 skipped on Windows)**, genuine Python process exit **0**.
+- `py_compile`, `git diff --check`, static safety/acquisition-boundary audit (no forbidden imports or file/device/network/subprocess/control calls; no R2 source changes), documentation consistency check, and staged content/secret audit: exit **0** / **0 findings**.
+- No live filesystem, host, USB, device, hardware, privileged, network, subprocess, power-management or system-control access occurred. R3.2 stops here; R3.3 was not started.

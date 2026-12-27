@@ -1,9 +1,10 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R3.2. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
 # R3.1 adds the fixture-only acquisition schema/session/identity contract package; no live acquisition or hardware access is implemented.
+# R3.2 adds the offline acquisition policy/allowlist/approval model and deterministic evaluator; no filesystem, host, hardware or live acquisition access is implemented.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -22,6 +23,12 @@ GBat/
 │       ├── __init__.py
 │       ├── acquisition_contract/         # R3.1 fixture-only acquisition schema/session/identity contracts
 │       │   ├── __init__.py
+│       │   ├── models.py
+│       │   ├── serialization.py
+│       │   └── validation.py
+│       ├── acquisition_policy/           # R3.2 offline policy/allowlist/approval models and deterministic evaluator
+│       │   ├── __init__.py
+│       │   ├── evaluator.py
 │       │   ├── models.py
 │       │   ├── serialization.py
 │       │   └── validation.py
@@ -116,7 +123,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 30 unittest files, 536 tests total (1 skipped on Windows)
+├── tests/                                # 31 unittest files, 547 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -132,6 +139,7 @@ GBat/
 │   ├── test_integration_boundary_hardening.py # R2.6 end-to-end boundary/adversarial tests
 │   ├── test_r2_architecture_closure.py   # R2.7 final architecture audit/closure tests
 │   ├── test_acquisition_contract.py      # R3.1 acquisition schema/session/identity contract tests
+│   ├── test_acquisition_policy.py        # R3.2 offline policy/allowlist/approval/evaluator tests
 │   ├── test_apps.py
 │   ├── test_battery_sensor.py
 │   ├── test_batteryos_telemetry.py
@@ -164,6 +172,7 @@ GBat/
 │   ├── r2-architecture-closure.md        # R2.7 final R2 architecture audit/closure summary
 │   ├── r3-acquisition-readiness.md       # R3.0 design-only live-acquisition readiness/safety architecture
 │   ├── r3-acquisition-contract.md        # R3.1 acquisition schema/session/identity contract
+│   ├── r3-acquisition-policy.md          # R3.2 offline policy/allowlist/approval/evaluation contract
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
 │   └── mx-linux-v0.3-validation.md
