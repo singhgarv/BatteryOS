@@ -8,6 +8,7 @@ if __package__ in (None, ""):
 else:
     from .router import route_command
 
+from legacy_quarantine import LegacyControlDisabledError
 from power.idle import IDLE_CONTROLLER
 from system.boot import SleepController, StartupSequence
 
@@ -38,6 +39,13 @@ def _read_command(prompt: str) -> tuple[str | None, bool]:
     return command.rstrip("\r\n"), False
 
 
+def handle_idle_timeout(sleep_controller: SleepController) -> str:
+    try:
+        return sleep_controller.request_sleep()
+    except LegacyControlDisabledError as error:
+        return str(error)
+
+
 def main() -> None:
     for startup_message in StartupSequence().run():
         print(startup_message)
@@ -55,7 +63,7 @@ def main() -> None:
 
         if idle_timeout:
             print(f"\nIdle timeout reached ({idle_controller.timeout_seconds}s).")
-            print(sleep_controller.request_sleep())
+            print(handle_idle_timeout(sleep_controller))
             idle_controller.record_activity()
             continue
 

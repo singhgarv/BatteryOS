@@ -2,8 +2,10 @@ import unittest
 from unittest.mock import patch
 
 from commands.registry import execute_command
+from legacy_quarantine import REASON_BACKLIGHT_DISABLED, LegacyControlDisabledError
 from power.profile_manager import POWER_PROFILE_MANAGER
 from settings.app import handle_settings, settings_home
+from settings.display import update_display_settings
 
 
 class SettingsAppTests(unittest.TestCase):
@@ -33,23 +35,23 @@ class SettingsAppTests(unittest.TestCase):
         self.assertIn("Wi-Fi:", handle_settings("network"))
         self.assertIn("no control backend", handle_settings("network"))
 
-    def test_display_commands_set_brightness_and_apply_profile_target(self) -> None:
-        with patch(
-            "settings.display.BACKLIGHT_CONTROLLER.set_percent",
-            return_value="Brightness set to 55%.",
-        ) as set_percent:
-            self.assertEqual(handle_settings("display set 55"), "Brightness set to 55%.")
-            set_percent.assert_called_once_with(55)
+    def test_display_commands_are_quarantined_without_writes(self) -> None:
+        with patch("pathlib.Path.write_text") as writer:
+            set_result = handle_settings("display set 55")
+            apply_result = handle_settings("display apply")
 
-        with patch(
-            "settings.display.BACKLIGHT_CONTROLLER.set_percent",
-            return_value="Brightness set to 35%.",
-        ) as set_percent:
-            self.assertEqual(
-                handle_settings("display apply"),
-                "Profile brightness target: Brightness set to 35%.",
-            )
-            set_percent.assert_called_once_with(35)
+        self.assertIn(REASON_BACKLIGHT_DISABLED, set_result)
+        self.assertIn(REASON_BACKLIGHT_DISABLED, apply_result)
+        writer.assert_not_called()
+
+    def test_display_update_api_raises_explicit_disabled_error(self) -> None:
+        for arguments in ("set 55", "apply"):
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(LegacyControlDisabledError) as context:
+                    update_display_settings(arguments)
+                self.assertEqual(
+                    context.exception.reason_code, REASON_BACKLIGHT_DISABLED
+                )
 
 
 if __name__ == "__main__":

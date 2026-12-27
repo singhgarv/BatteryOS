@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from commands.registry import execute_command
+from legacy_quarantine import REASON_POWER_PROFILE_DISABLED, LegacyControlDisabledError
 from power.automatic import BatteryAwarePowerPolicy
 from power.laptop_profile import TARGET_LAPTOP
 from power.profile_manager import PowerProfileManager
@@ -73,35 +74,33 @@ class BatteryAwarePowerPolicyTests(unittest.TestCase):
 
         self.assertEqual(policy.recommend()["recommended_profile"], "battery saver")
 
-    def test_apply_updates_selected_profile_only_after_backend_success(self) -> None:
+    def test_apply_recommendation_is_quarantined_before_backend_or_profile_change(self) -> None:
         policy, profile_manager, backend = self.make_policy(
             charging=False, current_profile="performance", applied=True
         )
 
-        policy.apply_recommendation()
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            policy.apply_recommendation()
 
-        self.assertEqual(profile_manager.get_current_mode().name, "battery saver")
-        backend.apply.assert_called_once_with("battery saver")
-
-        policy, profile_manager, _ = self.make_policy(
-            charging=False, current_profile="performance", applied=False
-        )
-        policy.apply_recommendation()
+        self.assertEqual(context.exception.reason_code, REASON_POWER_PROFILE_DISABLED)
+        backend.apply.assert_not_called()
         self.assertEqual(profile_manager.get_current_mode().name, "performance")
 
-    def test_power_auto_command_routes_status_and_apply(self) -> None:
-        policy = Mock()
-        policy.format_recommendation.return_value = "Recommended profile: battery saver"
-        policy.apply_recommendation.return_value = "Applied Linux power profile: power-saver."
+    def test_power_auto_command_routes_read_only_status_and_rejects_apply(self) -> None:
+        policy, profile_manager, backend = self.make_policy(
+            charging=False, current_profile="performance", applied=True
+        )
 
         with patch("shell.commands.LAPTOP_POWER_POLICY", policy):
-            self.assertEqual(
-                execute_command("power auto"), "Recommended profile: battery saver"
+            self.assertIn(
+                "Recommended profile: battery saver",
+                execute_command("power auto"),
             )
-            self.assertEqual(
-                execute_command("power auto apply"),
-                "Applied Linux power profile: power-saver.",
-            )
+            result = execute_command("power auto apply")
+
+        self.assertIn(REASON_POWER_PROFILE_DISABLED, result)
+        backend.apply.assert_not_called()
+        self.assertEqual(profile_manager.get_current_mode().name, "performance")
 
 
 if __name__ == "__main__":

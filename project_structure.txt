@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R4.0. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -11,12 +11,15 @@
 # R3.6 adds the offline R3 reporting/integration bridge over R3.4 session and R3.5 evidence results; no real acquisition, filesystem, host, hardware or execution access is implemented.
 # R3.7 adds the offline validation-readiness and safety-gate package over R3.1-R3.6 synthetic artifacts; no real acquisition, filesystem, host, hardware, authenticity or execution access is implemented, and R4.0 is not started.
 # R4.0 adds the offline architecture-only, simulation-only controlled-execution package; its real execution backend is unavailable/disabled with no enable switch, and no live execution, host, filesystem acquisition, USB, hardware or power-control action exists.
+# V0.2 quarantines legacy state-changing controls, separates read-only backlight telemetry, adds AST R3/R4 import-boundary tests, and adds an Ubuntu/Python software-validation workflow. No live acquisition, hardware access or execution is enabled.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
+├── .github/workflows/software-validation.yml # V0.2 Ubuntu/Python software tests and static checks
 ├── .gitignore
 ├── README.md
 ├── battery-os-spec.md                    # original concept + 13-phase specification roadmap
+├── legacy_quarantine.py                  # V0.2 fail-closed legacy control rejection/reason codes
 ├── pyproject.toml                        # package metadata and console scripts
 ├── project_structure.txt
 ├── main.py / runtime.py                  # legacy interactive entry points
@@ -184,7 +187,7 @@ GBat/
 │               ├── mapping.py
 │               ├── records.py
 │               └── timestamps.py
-├── tests/                                # 37 unittest files, 608 tests total (1 skipped on Windows)
+├── tests/                                # 39 unittest files, 628 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -221,7 +224,9 @@ GBat/
 │   ├── test_power_profiles.py
 │   ├── test_settings_app.py
 │   ├── test_telemetry.py
-│   └── test_thermal.py
+│   ├── test_thermal.py
+│   ├── test_v02_import_boundaries.py     # V0.2 AST direct/transitive R3/R4 import-boundary tests
+│   └── test_v02_legacy_quarantine.py     # V0.2 legacy control quarantine/read-only separation tests
 ├── docs/
 │   ├── PROJECT_STATUS_AND_ARCHITECTURE.md
 │   ├── battery-baseline-protocol.md
@@ -248,6 +253,7 @@ GBat/
 │   ├── r4-controlled-execution-architecture.md # R4.0 architecture-only simulation-only controlled execution
 │   ├── linux-telemetry-acquisition.md
 │   ├── linux-telemetry-validation.md
+│   ├── v0.2-safety-boundary-hardening.md # V0.2 quarantine, import-boundary tests, Linux CI and results
 │   └── mx-linux-v0.3-validation.md
 ├── scripts/
 │   ├── build_ubuntu_live_image.py        # deferred root-required packaging; not runtime
@@ -264,36 +270,37 @@ GBat/
 │           └── package-lists/battery-os.list.chroot
 ├── sensors/                              # legacy/shared read-only Linux readers
 │   ├── __init__.py
+│   ├── backlight.py                      # V0.2 read-only backlight sensor (no write surface)
 │   ├── battery.py
 │   ├── charging.py
 │   ├── health.py
 │   └── telemetry.py
-├── thermal/                              # legacy monitor + state-changing profile manager
+├── thermal/                              # legacy monitor + quarantined profile manager
 │   ├── __init__.py
 │   ├── limits.py
-│   ├── manager.py
+│   ├── manager.py                        # V0.2 profile apply rejects; no subprocess runner
 │   └── monitor.py
-├── power/                                # legacy profiles/idle; state changes via thermal backend
+├── power/                                # legacy profiles/idle; host apply routes quarantined
 │   ├── __init__.py
-│   ├── automatic.py
+│   ├── automatic.py                      # V0.2 apply_recommendation rejects
 │   ├── idle.py
 │   ├── laptop_profile.py
 │   ├── modes.py
 │   ├── policies.py
 │   └── profile_manager.py
-├── settings/                             # legacy settings; backlight writer changes sysfs
+├── settings/                             # legacy settings; write paths quarantined
 │   ├── __init__.py
 │   ├── app.py
-│   ├── backlight.py
+│   ├── backlight.py                      # V0.2 compatibility reader; set_percent rejects
 │   ├── battery.py
-│   ├── display.py
+│   ├── display.py                        # V0.2 read-only sensor; set/apply reject
 │   ├── network.py
 │   └── power.py
-├── boot/                                 # legacy sleep/shutdown controllers
+├── boot/                                 # legacy lifecycle controllers (V0.2 quarantine)
 │   ├── __init__.py
 │   ├── session.py
-│   ├── shutdown.py
-│   ├── sleep.py
+│   ├── shutdown.py                       # V0.2 request_shutdown rejects
+│   ├── sleep.py                          # V0.2 request_sleep rejects
 │   └── startup.py
 ├── system/
 │   ├── __init__.py
@@ -303,11 +310,11 @@ GBat/
 │   ├── __init__.py
 │   ├── actions.py
 │   └── registry.py
-├── shell/                                # legacy interactive shell + host-changing commands
+├── shell/                                # legacy interactive shell; state-changing routes return V0.2 rejections
 │   ├── __init__.py
 │   ├── commands.py
 │   ├── help.py
-│   ├── main.py
+│   ├── main.py                           # V0.2 idle auto-suspend rejects/no-ops via quarantine
 │   └── router.py
 ├── apps/                                 # legacy notes/browser prototype
 │   ├── __init__.py

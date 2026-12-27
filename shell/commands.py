@@ -3,6 +3,10 @@ from datetime import datetime
 from sensors.battery import BatterySensor
 from sensors.charging import charging_state
 from sensors.health import battery_health_status
+from legacy_quarantine import (
+    REASON_IDLE_AUTO_SUSPEND_DISABLED,
+    LegacyControlDisabledError,
+)
 from power.profile_manager import POWER_PROFILE_MANAGER
 from power.idle import IDLE_CONTROLLER
 from boot.sleep import SleepController
@@ -81,7 +85,10 @@ def handle_power(arguments: str = "") -> str:
         if target in {"", "status"}:
             return LAPTOP_POWER_POLICY.format_recommendation()
         if target == "apply":
-            return LAPTOP_POWER_POLICY.apply_recommendation()
+            try:
+                return LAPTOP_POWER_POLICY.apply_recommendation()
+            except LegacyControlDisabledError as error:
+                return str(error)
         return "Usage: power auto [status | apply]"
 
     return "Usage: power [list | show <profile> | set <profile> | auto [status | apply]]"
@@ -95,13 +102,19 @@ def handle_idle(arguments: str = "") -> str:
     if not action or action == "status" and not value:
         timeout = IDLE_CONTROLLER.timeout_seconds
         if timeout == 0:
-            return "Automatic idle sleep is disabled."
+            return (
+                "Automatic idle sleep is disabled "
+                f"[{REASON_IDLE_AUTO_SUSPEND_DISABLED}]; configured timeout is 0 seconds."
+            )
         if IDLE_CONTROLLER.timeout_override is None:
             profile = POWER_PROFILE_MANAGER.get_current_mode().name
             source = f"{profile} profile"
         else:
             source = "custom timeout"
-        return f"Automatic idle sleep: {timeout} seconds ({source})."
+        return (
+            f"Automatic idle sleep: {timeout} seconds ({source}) "
+            f"[disabled: {REASON_IDLE_AUTO_SUSPEND_DISABLED}]."
+        )
 
     if action == "set" and value:
         try:
@@ -133,11 +146,17 @@ def handle_date() -> str:
 
 
 def handle_sleep() -> str:
-    return SLEEP_CONTROLLER.request_sleep()
+    try:
+        return SLEEP_CONTROLLER.request_sleep()
+    except LegacyControlDisabledError as error:
+        return str(error)
 
 
 def handle_shutdown() -> str:
-    return SHUTDOWN_CONTROLLER.request_shutdown()
+    try:
+        return SHUTDOWN_CONTROLLER.request_shutdown()
+    except LegacyControlDisabledError as error:
+        return str(error)
 
 
 def handle_open(target: str) -> str:
@@ -159,7 +178,10 @@ def handle_thermal(arguments: str = "") -> str:
     if not action or action == "status":
         return THERMAL_MANAGER.format_status()
     if action == "tune":
-        return THERMAL_MANAGER.apply_recommended_profile()
+        try:
+            return THERMAL_MANAGER.apply_recommended_profile()
+        except LegacyControlDisabledError as error:
+            return str(error)
     return "Usage: thermal [status | tune]"
 
 

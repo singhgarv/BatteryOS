@@ -1,9 +1,9 @@
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
+from legacy_quarantine import REASON_POWER_PROFILE_DISABLED, LegacyControlDisabledError
 from power.profile_manager import PowerProfileManager
 from thermal.limits import ThermalLimits
 from thermal.manager import LinuxPowerProfileBackend, ThermalManager
@@ -91,31 +91,29 @@ class ThermalLimitTests(unittest.TestCase):
 
 
 class LinuxPowerProfileBackendTests(unittest.TestCase):
-    def test_applies_supported_linux_profile(self) -> None:
-        runner = Mock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stderr=""))
+    def test_supported_profile_is_quarantined_before_command_runner(self) -> None:
+        runner = Mock()
         backend = LinuxPowerProfileBackend(
             system_name="Linux", command_path="powerprofilesctl", runner=runner
         )
 
-        applied, message = backend.apply("battery saver")
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            backend.apply("battery saver")
 
-        self.assertTrue(applied)
-        self.assertIn("power-saver", message)
-        runner.assert_called_once_with(
-            ["powerprofilesctl", "set", "power-saver"],
-            check=False,
-            capture_output=True,
-            text=True,
+        self.assertEqual(context.exception.reason_code, REASON_POWER_PROFILE_DISABLED)
+        self.assertIn(REASON_POWER_PROFILE_DISABLED, str(context.exception))
+        runner.assert_not_called()
+
+    def test_missing_linux_backend_is_still_explicitly_rejected_without_runner(self) -> None:
+        runner = Mock()
+        backend = LinuxPowerProfileBackend(
+            system_name="Linux", command_path=None, runner=runner
         )
 
-    def test_missing_linux_backend_does_not_run_command(self) -> None:
-        runner = Mock()
-        backend = LinuxPowerProfileBackend(system_name="Linux", command_path=None, runner=runner)
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            backend.apply("battery saver")
 
-        applied, message = backend.apply("battery saver")
-
-        self.assertFalse(applied)
-        self.assertIn("unavailable", message)
+        self.assertEqual(context.exception.reason_code, REASON_POWER_PROFILE_DISABLED)
         runner.assert_not_called()
 
 
@@ -138,32 +136,32 @@ class ThermalManagerTests(unittest.TestCase):
         self.assertEqual(status["recommended_profile"], "battery saver")
         self.assertIn("88.0 C", manager.format_status())
 
-    def test_apply_changes_profile_only_after_backend_succeeds(self) -> None:
+    def test_apply_recommended_profile_is_quarantined_before_sensor_or_backend(self) -> None:
         monitor = Mock()
-        monitor.read_temperatures.return_value = [
-            TemperatureReading(name="CPU Package", celsius=96.0, source="test")
-        ]
         profiles = PowerProfileManager("performance")
         backend = Mock()
-        backend.apply.return_value = (True, "Applied Linux power profile: power-saver.")
         manager = ThermalManager(monitor=monitor, profile_manager=profiles, backend=backend)
 
-        self.assertIn("Applied Linux", manager.apply_recommended_profile())
-        self.assertEqual(profiles.get_current_mode().name, "battery saver")
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            manager.apply_recommended_profile()
 
-        backend.apply.return_value = (False, "no backend")
-        profiles.set_mode("performance")
-        manager.apply_recommended_profile()
+        self.assertEqual(context.exception.reason_code, REASON_POWER_PROFILE_DISABLED)
+        monitor.read_temperatures.assert_not_called()
+        backend.apply.assert_not_called()
         self.assertEqual(profiles.get_current_mode().name, "performance")
 
-    def test_missing_temperature_never_changes_profile(self) -> None:
+    def test_recommendation_status_remains_read_only(self) -> None:
         monitor = Mock()
         monitor.read_temperatures.return_value = []
         profiles = PowerProfileManager("performance")
-        manager = ThermalManager(monitor=monitor, profile_manager=profiles, backend=Mock())
+        backend = Mock()
+        manager = ThermalManager(monitor=monitor, profile_manager=profiles, backend=backend)
 
-        self.assertIn("unavailable", manager.apply_recommended_profile())
+        status = manager.get_status()
+
+        self.assertEqual(status["state"], "unknown")
         self.assertEqual(profiles.get_current_mode().name, "performance")
+        backend.apply.assert_not_called()
 
 
 if __name__ == "__main__":

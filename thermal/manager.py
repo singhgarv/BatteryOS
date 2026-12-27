@@ -1,9 +1,9 @@
 import platform
-import shutil
-import subprocess
 from collections.abc import Callable
+from typing import Any
 
 from config import load_config
+from legacy_quarantine import REASON_POWER_PROFILE_DISABLED, raise_legacy_control_disabled
 from power.profile_manager import POWER_PROFILE_MANAGER, PowerProfileManager
 from thermal.limits import ThermalLimits
 from thermal.monitor import ThermalMonitor
@@ -20,36 +20,14 @@ class LinuxPowerProfileBackend:
         self,
         system_name: str | None = None,
         command_path: str | None = None,
-        runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        runner: Callable[..., Any] | None = None,
     ):
         self.system_name = system_name or platform.system()
-        self.command_path = command_path if command_path is not None else shutil.which("powerprofilesctl")
-        self.runner = runner or subprocess.run
+        self.command_path = command_path
+        self.runner = runner
 
     def apply(self, profile_name: str) -> tuple[bool, str]:
-        if self.system_name != "Linux":
-            return False, "Hardware power tuning is available only on Linux."
-        if self.command_path is None:
-            return False, "powerprofilesctl is unavailable; no hardware changes were made."
-
-        system_profile = self.PROFILE_NAMES.get(profile_name)
-        if system_profile is None:
-            return False, f"Unknown power profile: {profile_name}"
-
-        try:
-            result = self.runner(
-                [self.command_path, "set", system_profile],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-        except OSError as error:
-            return False, f"Unable to apply power profile: {error}"
-
-        if result.returncode != 0:
-            detail = result.stderr.strip() or f"powerprofilesctl exited with status {result.returncode}"
-            return False, f"Unable to apply power profile: {detail}"
-        return True, f"Applied Linux power profile: {system_profile}."
+        raise_legacy_control_disabled(REASON_POWER_PROFILE_DISABLED, "power-profile write")
 
 
 class ThermalManager:
@@ -130,18 +108,9 @@ class ThermalManager:
         return f"{status['state']} ({temperature:.1f} C)"
 
     def apply_recommended_profile(self) -> str:
-        status = self.get_status()
-        recommendation = status["recommended_profile"]
-        if recommendation is None:
-            return "CPU temperature is unavailable; no profile was changed."
-        if status["state"] == "normal":
-            return "Temperature is normal; no thermal profile change is needed."
-
-        applied, message = self.backend.apply(recommendation)
-        if applied:
-            self.profile_manager.set_mode(recommendation)
-            return message
-        return f"Recommended profile: {recommendation}. {message}"
+        raise_legacy_control_disabled(
+            REASON_POWER_PROFILE_DISABLED, "thermal legacy power-profile apply"
+        )
 
 
 THERMAL_MANAGER = ThermalManager()

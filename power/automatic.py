@@ -1,3 +1,4 @@
+from legacy_quarantine import REASON_POWER_PROFILE_DISABLED, raise_legacy_control_disabled
 from power.laptop_profile import LaptopProfile, TARGET_LAPTOP
 from power.profile_manager import POWER_PROFILE_MANAGER, PowerProfileManager
 from sensors.battery import BatterySensor
@@ -79,17 +80,14 @@ class BatteryAwarePowerPolicy:
             f"Current profile: {status['current_profile']}\n"
             f"Recommended profile: {status['recommended_profile']}\n"
             f"Reason: {status['reason']}\n"
-            "Apply with: power auto apply"
+            "Apply with: power auto apply "
+            f"(disabled in V0.2: {REASON_POWER_PROFILE_DISABLED})"
         )
 
     def apply_recommendation(self) -> str:
-        status = self.recommend()
-        profile = str(status["recommended_profile"])
-        applied, message = self.backend.apply(profile)
-        if not applied:
-            return f"Recommended profile: {profile}. {message}"
-        self.profile_manager.set_mode(profile)
-        return f"{message} Reason: {status['reason']}"
+        raise_legacy_control_disabled(
+            REASON_POWER_PROFILE_DISABLED, "legacy automatic power-profile apply"
+        )
 
 
 LAPTOP_POWER_POLICY = BatteryAwarePowerPolicy()

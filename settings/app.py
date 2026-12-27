@@ -1,3 +1,4 @@
+from legacy_quarantine import LegacyControlDisabledError
 from settings.battery import show_battery_settings
 from settings.display import show_display_settings, update_display_settings
 from settings.network import show_network_settings
@@ -8,9 +9,9 @@ def settings_home() -> str:
     return (
         "Settings\n"
         "power    Power profiles\n"
-        "idle     Idle and sleep timeout\n"
+        "idle     Idle status (automatic suspend disabled)\n"
         "battery  Battery health and runtime\n"
-        "display  Brightness control\n"
+        "display  Brightness status (changes disabled)\n"
         "network  Network availability\n"
         "Open a section with: settings <section>"
     )
@@ -36,7 +37,10 @@ def handle_settings(arguments: str = "") -> str:
     if section == "display":
         if not options:
             return show_display_settings()
-        return update_display_settings(options)
+        try:
+            return update_display_settings(options)
+        except LegacyControlDisabledError as error:
+            return str(error)
     if section == "network" and not options:
         return show_network_settings()
     if section in {"power", "idle", "battery", "display", "network"}:

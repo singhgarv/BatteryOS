@@ -1,12 +1,17 @@
-import subprocess
 import unittest
 from unittest.mock import Mock
 
 from boot.sleep import SleepController
 from boot.session import SessionManager
+from legacy_quarantine import (
+    REASON_IDLE_AUTO_SUSPEND_DISABLED,
+    REASON_SLEEP_DISABLED,
+    LegacyControlDisabledError,
+)
 from power.idle import IDLE_CONTROLLER, IdleController
 from power.profile_manager import PowerProfileManager
 from shell.commands import handle_idle
+from shell.main import handle_idle_timeout
 
 
 class IdleControllerTests(unittest.TestCase):
@@ -50,47 +55,37 @@ class IdleControllerTests(unittest.TestCase):
 
 
 class SleepControllerTests(unittest.TestCase):
-    def test_linux_sleep_calls_systemctl_suspend(self) -> None:
-        runner = Mock(
-            return_value=subprocess.CompletedProcess(
-                args=["systemctl", "suspend"], returncode=0, stderr=""
-            )
-        )
-        session = SessionManager()
-        controller = SleepController(system_name="Linux", runner=runner, session_manager=session)
-
-        result = controller.request_sleep()
-
-        self.assertEqual(result, "Sleep request completed; session resumed.")
-        self.assertEqual(session.state, "running")
-        self.assertEqual(session.sleep_count, 1)
-        self.assertEqual(session.resume_count, 1)
-        runner.assert_called_once_with(
-            ["systemctl", "suspend"], check=False, capture_output=True, text=True
-        )
-
-    def test_non_linux_sleep_is_rejected_without_running_command(self) -> None:
+    def test_sleep_request_is_quarantined_before_command_runner(self) -> None:
         runner = Mock()
-        controller = SleepController(system_name="Windows", runner=runner)
+        session = SessionManager()
+        session.start()
+        controller = SleepController(
+            system_name="Linux", runner=runner, session_manager=session
+        )
 
-        result = controller.request_sleep()
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            controller.request_sleep()
 
-        self.assertEqual(result, "Sleep is only supported on Linux.")
+        self.assertEqual(context.exception.reason_code, REASON_SLEEP_DISABLED)
+        self.assertIn(REASON_SLEEP_DISABLED, str(context.exception))
+        self.assertEqual(session.state, "running")
+        self.assertEqual(session.sleep_count, 0)
+        self.assertEqual(session.resume_count, 0)
         runner.assert_not_called()
 
-    def test_reports_systemctl_failure(self) -> None:
-        runner = Mock(
-            return_value=subprocess.CompletedProcess(
-                args=["systemctl", "suspend"], returncode=1, stderr="not authorized"
-            )
-        )
+    def test_idle_timeout_auto_suspend_is_rejected_without_command_runner(self) -> None:
+        runner = Mock()
         session = SessionManager()
-        controller = SleepController(system_name="Linux", runner=runner, session_manager=session)
-
-        self.assertEqual(
-            controller.request_sleep(), "Unable to request sleep: not authorized"
+        session.start()
+        controller = SleepController(
+            system_name="Linux", runner=runner, session_manager=session
         )
+
+        result = handle_idle_timeout(controller)
+
+        self.assertIn(REASON_SLEEP_DISABLED, result)
         self.assertEqual(session.state, "running")
+        runner.assert_not_called()
 
 
 class IdleCommandTests(unittest.TestCase):
@@ -106,7 +101,9 @@ class IdleCommandTests(unittest.TestCase):
 
     def test_idle_timeout_can_be_set_disabled_and_reset_to_profile(self) -> None:
         self.assertEqual(handle_idle("set 45"), "Idle timeout set to 45 seconds.")
-        self.assertIn("45 seconds (custom timeout)", handle_idle("status"))
+        status = handle_idle("status")
+        self.assertIn("45 seconds (custom timeout)", status)
+        self.assertIn(REASON_IDLE_AUTO_SUSPEND_DISABLED, status)
         self.assertEqual(handle_idle("off"), "Automatic idle sleep is disabled.")
         self.assertEqual(handle_idle("profile").split(": ")[1].split(" seconds")[0], "30")
 

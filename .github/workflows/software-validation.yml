@@ -1,0 +1,57 @@
+name: BatteryOS V0.2 software validation
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-unittest:
+    name: Linux unittest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.10"
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+    env:
+      PYTHONPATH: "${{ github.workspace }}/src:${{ github.workspace }}"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Record interpreter version
+        run: python --version
+
+      - name: Compile Python sources
+        run: >-
+          python -m compileall -q
+          src tests scripts apps boot commands config power sensors settings
+          shell system thermal ui legacy_quarantine.py main.py runtime.py
+
+      - name: Run focused V0.2 safety-boundary tests
+        run: >-
+          python -m unittest
+          tests.test_v02_legacy_quarantine
+          tests.test_v02_import_boundaries
+          -v
+
+      - name: Run full unittest suite
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+      - name: Check diff whitespace
+        run: git diff --check

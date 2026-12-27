@@ -17,6 +17,7 @@ battery-capture = "batteryos.cli.capture_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = ".", batteryos = "src/batteryos"}
+py-modules = ["legacy_quarantine"]
 packages = [
   "batteryos",
   "batteryos.acquisition_contract",

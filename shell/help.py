@@ -7,7 +7,7 @@ power list
 power show <profile>
 power set <profile>
 power auto
-power auto apply
+power auto apply (disabled in V0.2)
 idle status
 idle set <seconds>
 idle off
@@ -17,9 +17,9 @@ settings power
 settings power set <profile>
 settings idle
 settings battery
-settings display
-settings display set <1-100>
-settings display apply
+settings display (read-only)
+settings display set <1-100> (disabled in V0.2)
+settings display apply (disabled in V0.2)
 settings network
 apps
 notes
@@ -29,8 +29,8 @@ notes read <id>
 notes delete <id>
 time
 date
-sleep
-shutdown
+sleep (disabled in V0.2)
+shutdown (disabled in V0.2)
 exit
 quit
 open browser [url]
@@ -38,7 +38,7 @@ open chrome [url]
 browse <url>
 thermal
 thermal status
-thermal tune
+thermal tune (disabled in V0.2)
 open settings
 """
 

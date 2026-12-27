@@ -13,9 +13,9 @@ for import_root in (REPOSITORY_ROOT, SOURCE_ROOT):
         sys.path.insert(0, str(import_root))
 
 from batteryos.telemetry.collector import TelemetryCollector
+from sensors.backlight import BacklightSensor
 from sensors.battery import BatterySensor
 from sensors.telemetry import CpuUsageSensor, WifiSensor
-from settings.backlight import BacklightController
 from thermal.monitor import ThermalMonitor
 
 
@@ -236,7 +236,7 @@ def inspect_linux_interfaces(
     cpu_sensor = CpuUsageSensor(proc_stat_path, loadavg_path, cpu_root)
     thermal_sensor = ThermalMonitor(thermal_root, hwmon_root)
     wifi_sensor = WifiSensor(network_root)
-    backlight_sensor = BacklightController(backlight_root)
+    backlight_sensor = BacklightSensor(backlight_root)
     collector = TelemetryCollector(
         battery=battery_sensor,
         cpu=cpu_sensor,

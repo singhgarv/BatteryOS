@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from typing import Any
 
 from batteryos.hardware.profile import read_current_profile
+from sensors.backlight import BacklightSensor
 from sensors.battery import BatterySensor
 from sensors.telemetry import CpuUsageSensor, WifiSensor
-from settings.backlight import BacklightController
 from thermal.monitor import ThermalMonitor
 
 
@@ -26,7 +26,7 @@ class TelemetryCollector:
         self.cpu = cpu or CpuUsageSensor()
         self.thermal = thermal or ThermalMonitor()
         self.wifi = wifi or WifiSensor()
-        self.backlight = backlight or BacklightController()
+        self.backlight = backlight or BacklightSensor()
         self.profile_reader = profile_reader or read_current_profile
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 

@@ -1,7 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from legacy_quarantine import REASON_BACKLIGHT_DISABLED, LegacyControlDisabledError
+from sensors.backlight import BacklightSensor
 from sensors.telemetry import CpuUsageSensor, WifiSensor
 from settings.backlight import BacklightController
 from ui.render import render_taskbar
@@ -84,8 +87,32 @@ class WifiSensorTests(unittest.TestCase):
             self.assertIsNone(WifiSensor(temporary_directory).is_connected())
 
 
+class BacklightSensorTests(unittest.TestCase):
+    def test_read_only_sensor_has_no_write_surface(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            device = Path(temporary_directory) / "intel_backlight"
+            device.mkdir()
+            (device / "max_brightness").write_text("1000", encoding="utf-8")
+            brightness_path = device / "brightness"
+            brightness_path.write_text("500", encoding="utf-8")
+            sensor = BacklightSensor(temporary_directory)
+
+            self.assertEqual(sensor.read_percent(), 50)
+            self.assertFalse(hasattr(sensor, "set_percent"))
+            self.assertEqual(brightness_path.read_text(encoding="utf-8"), "500")
+
+
 class BacklightControllerTests(unittest.TestCase):
-    def test_reads_and_sets_backlight_percentage(self) -> None:
+    def test_read_percent_is_preserved_for_legacy_callers(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            device = Path(temporary_directory) / "intel_backlight"
+            device.mkdir()
+            (device / "max_brightness").write_text("1000", encoding="utf-8")
+            (device / "brightness").write_text("500", encoding="utf-8")
+
+            self.assertEqual(BacklightController(temporary_directory).read_percent(), 50)
+
+    def test_set_percent_is_quarantined_before_discovery_or_write(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             device = Path(temporary_directory) / "intel_backlight"
             device.mkdir()
@@ -94,16 +121,26 @@ class BacklightControllerTests(unittest.TestCase):
             brightness_path.write_text("500", encoding="utf-8")
             controller = BacklightController(temporary_directory)
 
-            self.assertEqual(controller.read_percent(), 50)
-            self.assertEqual(controller.set_percent(35), "Brightness set to 35% (350/1000).")
-            self.assertEqual(brightness_path.read_text(encoding="utf-8"), "350\n")
+            with patch.object(
+                controller, "_device", side_effect=AssertionError("device discovery reached")
+            ), patch("pathlib.Path.write_text", side_effect=AssertionError("write reached")):
+                with self.assertRaises(LegacyControlDisabledError) as context:
+                    controller.set_percent(35)
 
-    def test_rejects_zero_brightness_and_missing_devices(self) -> None:
+            self.assertEqual(context.exception.reason_code, REASON_BACKLIGHT_DISABLED)
+            self.assertEqual(brightness_path.read_text(encoding="utf-8"), "500")
+
+    def test_invalid_or_missing_backlight_requests_are_still_quarantined(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             controller = BacklightController(temporary_directory)
 
-            self.assertIn("between 1 and 100", controller.set_percent(0))
-            self.assertIn("No controllable backlight", controller.set_percent(50))
+            for percent in (0, 50):
+                with self.subTest(percent=percent):
+                    with self.assertRaises(LegacyControlDisabledError) as context:
+                        controller.set_percent(percent)
+                    self.assertEqual(
+                        context.exception.reason_code, REASON_BACKLIGHT_DISABLED
+                    )
 
 
 class TelemetryDisplayTests(unittest.TestCase):

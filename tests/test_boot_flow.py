@@ -1,10 +1,10 @@
-import subprocess
 import unittest
 from unittest.mock import Mock
 
 from boot.session import SessionManager
 from boot.shutdown import ShutdownController
 from boot.startup import StartupSequence
+from legacy_quarantine import REASON_SHUTDOWN_DISABLED, LegacyControlDisabledError
 
 
 class StartupSequenceTests(unittest.TestCase):
@@ -23,49 +23,31 @@ class StartupSequenceTests(unittest.TestCase):
 
 
 class ShutdownControllerTests(unittest.TestCase):
-    def test_linux_shutdown_calls_systemctl_and_marks_session(self) -> None:
-        runner = Mock(
-            return_value=subprocess.CompletedProcess(
-                args=["systemctl", "poweroff"], returncode=0, stderr=""
-            )
-        )
+    def test_shutdown_request_is_quarantined_before_command_runner(self) -> None:
+        runner = Mock()
         session = SessionManager()
+        session.start()
         controller = ShutdownController(
             system_name="Linux", runner=runner, session_manager=session
         )
 
-        result = controller.request_shutdown()
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            controller.request_shutdown()
 
-        self.assertEqual(result, "Shutdown request sent.")
-        self.assertEqual(session.state, "shutting down")
-        runner.assert_called_once_with(
-            ["systemctl", "poweroff"], check=False, capture_output=True, text=True
-        )
+        self.assertEqual(context.exception.reason_code, REASON_SHUTDOWN_DISABLED)
+        self.assertIn(REASON_SHUTDOWN_DISABLED, str(context.exception))
+        self.assertEqual(session.state, "running")
+        runner.assert_not_called()
 
-    def test_non_linux_shutdown_never_runs_system_command(self) -> None:
+    def test_non_linux_shutdown_is_still_explicitly_rejected(self) -> None:
         runner = Mock()
         controller = ShutdownController(system_name="Windows", runner=runner)
 
-        result = controller.request_shutdown()
+        with self.assertRaises(LegacyControlDisabledError) as context:
+            controller.request_shutdown()
 
-        self.assertEqual(result, "Shutdown is only supported on Linux.")
+        self.assertEqual(context.exception.reason_code, REASON_SHUTDOWN_DISABLED)
         runner.assert_not_called()
-
-    def test_shutdown_failure_keeps_session_open(self) -> None:
-        runner = Mock(
-            return_value=subprocess.CompletedProcess(
-                args=["systemctl", "poweroff"], returncode=1, stderr="not authorized"
-            )
-        )
-        session = SessionManager()
-        controller = ShutdownController(
-            system_name="Linux", runner=runner, session_manager=session
-        )
-
-        self.assertEqual(
-            controller.request_shutdown(), "Unable to request shutdown: not authorized"
-        )
-        self.assertEqual(session.state, "stopped")
 
 
 if __name__ == "__main__":

@@ -729,3 +729,31 @@ Per the task restrictions, no application source, test, dependency or configurat
 ---
 
 *End of V0.1 architecture closure review.*
+
+---
+
+## V0.2 Addendum — Safety Boundary Hardening
+
+- **Addendum date:** 2026-12-28
+- **Addendum baseline:** `dd05da55bb3e0196f35e2180afb73eaa4f34a072` (`Complete V0.1 architecture closure review`)
+- **Delivered milestone:** `Complete V0.2 safety boundary hardening` (see `docs/v0.2-safety-boundary-hardening.md`)
+- **Preservation:** This addendum is appended only. The V0.1 findings, evidence, dates, baseline, verdict and historical text above are preserved unchanged.
+
+### V0.2 changes
+
+1. **H-1 legacy control quarantine implemented.** Legacy state-changing paths for suspend, shutdown, power-profile writes, backlight writes and shell idle auto-suspend now reject with `LegacyControlDisabledError` and stable `legacy.control.*.disabled` reason codes before any command runner, session transition, device discovery, backend or write call. There is no enable switch, environment override or configuration bypass. Legacy shell routes return the explicit rejection message; the interactive idle loop no longer attempts suspend.
+2. **Read-only telemetry separated from write-capable controls.** `sensors/backlight.py::BacklightSensor` provides the read-only surface. `batteryos.telemetry.collector`, `scripts/validate_linux_hardware.py` and `settings/display.py` use the read-only sensor and no longer import `settings.backlight.BacklightController`. `BacklightController` remains only as a compatibility reader whose `set_percent()` always rejects.
+3. **M-3 closed.** `tests/test_v02_import_boundaries.py` uses AST import resolution and a transitive local-module graph for all eight R3/R4 packages (`acquisition_contract`, `acquisition_policy`, `acquisition_simulator`, `acquisition_session`, `attestation`, `reporting`, `validation_readiness`, `execution`). It detects prohibited direct/indirect imports and execution/write call interfaces with module/location/line/chain diagnostics; synthetic tests prove newly introduced violations fail. The sole `importlib` use in `batteryos.reporting.__init__.__getattr__` is explicitly constrained and tested.
+4. **M-4 automation added, not yet executed.** `.github/workflows/software-validation.yml` provides Ubuntu `ubuntu-latest` software tests for Python 3.10–3.14, compilation, focused V0.2 tests, full unittest discovery and `git diff --check`. It uses no third-party Python dependencies and does not run hardware, privilege, deployment or real control paths. The workflow was not executed from this Windows workspace, so no Linux test result is claimed.
+5. **Documentation and regression coverage added.** Added `docs/v0.2-safety-boundary-hardening.md`, updated current README/legacy wording and `project_structure.txt`, and added/updated focused quarantine, telemetry-separation, static-audit and import-boundary tests. Local Windows verification: 12 focused legacy-control tests, 7 import-boundary tests, 102 R2 regression tests, 87 R3.1–R4.0 tests and 628 full-suite tests passed with genuine exit code 0 (one existing Windows symlink skip); compilation, `git diff --check`, static forbidden-execution, secret and documentation-consistency audits passed.
+
+### Finding status after V0.2
+
+- **Closed:** M-3.
+- **Quarantined at the software boundary:** H-1 (no real-host/image validation was performed; Python-level quarantine is not an OS sandbox).
+- **Partially addressed / execution pending:** M-4 (Linux CI workflow exists but has not run), L-7 (CI added; LICENSE/lint/type/actual Linux run remain absent).
+- **Unresolved and unchanged:** H-2, H-3, H-4, H-5, M-1, M-2, M-5, L-1, L-2, L-3, L-4, L-5, L-6, L-8.
+
+No live acquisition, real execution backend, hardware, USB, `/sys`, `/proc`, `/dev`, network, privileged, deployment, system-configuration or real power-management action was performed or enabled by V0.2. R4.0 remains simulation-only with `real_execution_available=False`.
+
+*End of V0.1 review and V0.2 addendum.*
