@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening, V0.3 trust-chain/authorization-integrity hardening, V0.4 secure-acquisition/Linux-validation hardening, V0.5 production-trust-architecture/remaining-hardening and V0.6 trust-integrity/durable-state/audit hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening, V0.3 trust-chain/authorization-integrity hardening, V0.4 secure-acquisition/Linux-validation hardening, V0.5 production-trust-architecture/remaining-hardening, V0.6 trust-integrity/durable-state/audit hardening and V0.7 production-trust-decisions/adapter-architecture design. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -16,6 +16,7 @@
 # V0.4 adds batteryos.acquisition_security descriptor-relative secure-acquisition simulation, virtual filesystem identity metadata, trust-anchor/key-management architecture and expanded Linux CI/hygiene docs. No real filesystem/openat/fstat access, production key custody, live acquisition or real execution is enabled.
 # V0.5 adds batteryos.trust provider/lifecycle/trusted-time/audit contracts and batteryos.deployment_policy fail-closed mode boundaries plus Linux adapter interface requirements. Production asymmetric trust/time, live filesystem access, key custody and real execution remain unavailable/fail-closed.
 # V0.6 adds batteryos.trust signed store updates/bootstrap, immutable in-memory replay state, authenticated audit chain/checkpoints, production provider/custody fail-closed assessment, neutral provenance_trust and L-2/L-3/L-4/L-5 hygiene fixes. Production asymmetric trust/time, durable host storage, deployment and real execution remain unavailable/fail-closed.
+# V0.7 is documentation/decision-only: production cryptographic dependency/custody/time/durable-adapter/Linux-adapter/provisioning specifications and owner decision register D-01-D-09. No code, dependency, license, key, deployment or live host access is added; production operations remain unavailable/fail-closed.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
@@ -297,7 +298,8 @@ GBat/
 │   ├── v0.4-secure-acquisition-linux-validation.md # V0.4 H-4 design, trust anchors, CI and hygiene
 │   ├── v0.5-production-trust-architecture.md # V0.5 providers/lifecycle/time/config, adapter requirements and finding register
 │   ├── v0.6-trust-integrity-durable-state.md # V0.6 signed updates/replay/audit/provisioning/findings
-│   ├── engineering-hygiene.md            # V0.6 Python support, tooling, subprocess scope and CI policy
+│   ├── v0.7-production-trust-decisions-and-adapter-architecture.md # V0.7 decision matrix, custody/time/adapter/provisioning specs and owner decisions
+│   ├── engineering-hygiene.md            # V0.7 Python support, tooling, subprocess scope and CI policy
 │   ├── licensing.md                      # explicit deferred license decision (no open-source license selected)
 │   └── mx-linux-v0.3-validation.md
 ├── scripts/

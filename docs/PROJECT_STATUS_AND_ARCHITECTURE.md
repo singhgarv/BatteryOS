@@ -5,7 +5,7 @@
 **Audit type:** read-only repository audit and documentation. This file is the only file created by the audit. No source, test, configuration, or existing documentation was modified; nothing was staged, committed, pushed, reset, checked out, rebased, or discarded; no hardware, Linux, USB, sysfs/procfs, or privileged operation was performed.  
 **Audit evidence:** Git metadata and diffs, full file inventory, source inspection, documentation inspection, two full test-suite runs with genuine Python process exit codes, and per-file test runs. Findings that could not be established are marked as unknown rather than inferred.
 
-> **Historical snapshot notice (updated V0.6):** Sections 1–14 below record the 2026-12-25 audit state (389 tests, four commits, uncommitted Phase 2–6 state and pre-R3 status) and are intentionally preserved as historical evidence rather than rewritten. Sections 15–40 and the current README/milestone documents are authoritative for current status. See `docs/v0.5-production-trust-architecture.md` and `docs/v0.6-trust-integrity-durable-state.md` for the evolving finding register.
+> **Historical snapshot notice (updated V0.7):** Sections 1–14 below record the 2026-12-25 audit state (389 tests, four commits, uncommitted Phase 2–6 state and pre-R3 status) and are intentionally preserved as historical evidence rather than rewritten. Sections 15–41 and the current README/milestone documents are authoritative for current status. See `docs/v0.5-production-trust-architecture.md`, `docs/v0.6-trust-integrity-durable-state.md` and `docs/v0.7-production-trust-decisions-and-adapter-architecture.md` for the evolving finding/decision register.
 
 ## Contents
 
@@ -1532,3 +1532,28 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - Local Windows verification (genuine exit codes): V0.6 focused **18 tests, OK**; V0.5 **18, OK**; V0.4 **12, OK**; V0.3 **31, OK**; V0.2 **19, OK**; R2 **102, OK**; R3.1–R4.0 **87, OK**; full discovery **707 tests, OK (skipped=1)**; compilation **OK**; static audit **17 files/0 violations**; secret/documentation/diff audits and V0.6 GitHub Actions matrix result recorded in delivery report. One skipped test is the existing Windows symlink test.
 - Finding status: N1 production provider/custody remains open (offline readiness fail-closed); N2 production time authority remains open (offline durable replay done); N3/N7 closed for offline signed-update contracts; N4 design documented/production blocked; N5 closed at offline replay abstraction, production storage open; N6 closed at offline audit chain, durable sink open. L-2/L-3/L-4/L-5 closed; L-6 mitigated; L-7 open owner license decision; L-8 deferred.
 - No real host, filesystem acquisition, persistent application-state write, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment, production key custody or real power-management action was performed or enabled. Production trust/time and real execution remain unavailable/fail-closed.
+
+## 41. V0.7 Production Trust Decisions and Adapter Architecture Addendum
+
+> This append-only entry records the V0.7 documentation/decision-preparation milestone. Sections 1–40 remain historical and were not rewritten. No application source, test, dependency manifest, CI workflow, production key, provisioning/deployment script or license was changed. Production signing/custody, production trusted time, durable host-backed state, production audit storage, real Linux acquisition, deployment and real execution remain unavailable/fail-closed.
+
+### 41.1 Decision and design package
+
+- Added `docs/v0.7-production-trust-decisions-and-adapter-architecture.md` with:
+  - cryptographic dependency decision package (N1): algorithm/library comparison matrix, recommendation for owner review only (`cryptography` if production signing is pursued, Ed25519 primary/ECDSA-P256 compatibility, HMAC never production), assumptions/disadvantages/unresolved questions, no dependency added;
+  - custody/signing-service architecture: root/intermediate roles, private-key isolation, signing-service request/response contract, workload/operator authorization, public-key distribution, key creation/registration, rotation/revocation/compromise response, backup/recovery, audit/separation and custody threat model;
+  - production trusted-time architecture (N2): independent authority/transport, signed assertions, identity/rotation, freshness/sequence/nonce/drift/replay coordination, outage/recovery/threats and exact synthetic/offline/production distinction;
+  - durable replay adapter specification (N5) and authenticated audit adapter specification (N6): interface proposal, data model, transaction semantics, threat model, failure matrix, acceptance criteria, adversarial tests and explicit limitations; only in-memory implementations exist;
+  - Linux read-only adapter design (H-4): explicit allowlist, identity validation, descriptor-relative/no-follow/TOCTOU requirements, permissions/privilege minimization, limits/timeouts, validation/provenance, partial/error behavior, platform/legacy isolation, required security properties and acceptance tests; no implementation;
+  - provisioning/deployment lifecycle and independent responsibility table (N4);
+  - authorization/safety separation review (H-1/H-5/R4.0) with remaining gaps and recommendations, no live mechanism implemented;
+  - owner decision register D-01–D-09 (crypto dependency, license, custody, trusted time, replay storage, audit storage, Linux adapter, deployment model, live-host/hardware validation), all pending explicit owner approval;
+  - updated blocker/finding register and implementation-versus-design-only status.
+- Updated README/project structure/hygiene/licensing/closure addendum; preserved append-only historical findings.
+
+### 41.2 Verification and status
+
+- V0.7 is documentation-only; no focused code tests were added because no software contract changed. Full unittest discovery: **707 tests, OK (skipped=1)**, genuine exit **0**; Python compilation exit **0**; static security/import audit 17 files/0 violations; secret/private-data audit 0 hits; documentation consistency OK; `git diff --check` exit **0**.
+- Owner decisions still pending: D-01 cryptographic dependency/algorithm; D-02 license; D-03 custody model; D-04 trusted-time authority; D-05 durable replay storage; D-06 durable audit storage; D-07 future Linux adapter implementation; D-08 production deployment model; D-09 future live-host/hardware validation.
+- N1/N2/N4/N5/N6: design/decision packages complete, production blockers remain pending owner decisions and implementation. N3/N7 remain closed at V0.6 offline signed-update boundary. H-1/H-4/H-5 preserved/open for image/OS/live validation; L-6 mitigated; L-7 license/tooling unresolved; L-8 deferred.
+- No real host, filesystem acquisition, persistent application-state write, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment, production key custody or real power-management action was performed or enabled. All V0.2–V0.6 fail-closed controls and `real_execution_available=False` remain intact.

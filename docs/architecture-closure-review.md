@@ -876,3 +876,36 @@ Local verification: V0.5 focused 18 tests, V0.4 12, V0.3 31, V0.2 19, R2 102, R3
 Local verification: V0.6 focused 18 tests, V0.5 18, V0.4 12, V0.3 31, V0.2 19, R2 102, R3.1–R4.0 87, full discovery 707 tests (skipped=1), compilation OK, static audit 17 files/0 violations, secret/documentation/diff audits recorded in delivery report. No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment, production key custody, persistent application-state write or real power-management action was performed or enabled. Production trust/time and real execution remain unavailable/fail-closed.
 
 *End of V0.1 review and V0.2–V0.6 addenda.*
+
+---
+
+## V0.7 Addendum — Production Trust Decisions and Adapter Architecture
+
+- **Addendum date:** 2026-12-28
+- **Addendum baseline:** `7c8cffd9a36858df88f3b3561f96046c72900bf8` (`Complete V0.6 trust integrity and durable state architecture`)
+- **Delivered milestone:** `Complete V0.7 production trust decisions and adapter architecture` (see `docs/v0.7-production-trust-decisions-and-adapter-architecture.md`)
+- **Preservation:** Appended only. No prior findings/addenda rewritten. **V0.7 is documentation/decision-preparation only:** no source, tests, dependency manifest, CI workflow, keys, deployment/provisioning script or license was changed.
+
+### V0.7 design/decision package
+
+1. **Cryptographic dependency package (N1):** compared Ed25519, ECDSA P-256, RSA-PSS and synthetic-only HMAC plus `cryptography`, `PyNaCl`/libsodium, pure-Python `ecdsa` and OpenSSL CLI across standards, Python 3.10–3.14 support, maintenance, footprint, supply chain, licensing, interoperability, HSM options, testing and migration. Recommended for owner review only: `cryptography` with pinned versions/wheels if production signing is pursued, Ed25519 primary/ECDSA compatibility, HMAC never production. No dependency installed/added.
+2. **Custody/signing-service architecture (N1):** specified root/intermediate responsibilities, private-key isolation, signing-service request/response contract, workload/operator identity, key creation/registration/public distribution, rotation, revocation/compromise, backup/recovery, audit/separation of duties, offline/failure behavior and custody threat model. Production readiness remains false.
+3. **Trusted-time production architecture (N2):** specified independent authority trust/transport, signed assertion verification, identity/rotation, freshness/sequence/nonce/drift semantics, replay coordination, outage/recovery and threats; explicitly separated synthetic assertions, offline verification and unavailable production service.
+4. **Durable replay storage specification (N5):** defined `DurableReplayBackend` proposal, data model, atomic/CAS/transaction/crash/backup/migration semantics, threat model, failure matrix, acceptance criteria, adversarial tests and limitations. Only `InMemoryReplayStateBackend` exists; no persistent adapter written.
+5. **Authenticated audit storage specification (N6):** defined `DurableAuditSink` proposal, event/checkpoint model, append-only atomic/CAS/ordering/key-rotation semantics, threat model, failure matrix, acceptance criteria, adversarial tests and limitations. Only `InMemoryAuditBackend` exists; no durable/WORM sink written.
+6. **Linux read-only adapter design (H-4):** specified explicit allowlist, source/device/filesystem identity, descriptor-relative traversal/no-follow/TOCTOU, permissions/privilege minimization, limits/timeouts, validation/provenance, partial/error states, platform compatibility, legacy isolation, required properties/acceptance tests and limitations. No adapter/syscall/host access exists.
+7. **Provisioning/deployment architecture (N4):** defined full future lifecycle and independent responsibilities (root, HSM/signer, public-key distribution, time authority, replay/audit storage/admin/off-box verifier, deployment approval, host/execution authorization, incident/decommissioning). No scripts, images or activation utilities created.
+8. **Authorization/safety review (H-1/H-5/R4.0):** reviewed readiness/acquisition/execution/host/production-trust/real-execution separation, identified remaining caller-controlled time, durable approval-consumption, common decision-context and packaging/OS-containment gaps, and recommended future corrections without implementing any live mechanism.
+9. **Owner decision register:** D-01 cryptographic dependency/algorithm policy; D-02 repository license; D-03 custody model; D-04 trusted-time authority; D-05 durable replay storage; D-06 durable audit storage; D-07 Linux adapter implementation; D-08 deployment/provisioning model; D-09 future live-host/hardware validation. Each includes options, recommendation if supported, tradeoffs, security/maintenance/cost implications, required approval and dependent milestone. **No decision is made by V0.7.**
+
+### Finding/blocker status after V0.7
+
+- **N1/H-2, N2, N4, N5, N6:** design specifications/decision packages complete; production implementation blockers remain open pending owner decisions D-01–D-09.
+- **N3/N7:** remain closed at V0.6 offline signed-update boundary; production asymmetric implementation depends on N1/D-01/D-03.
+- **H-1/H-4/H-5:** software quarantine/offline contracts preserved; image/OS containment, real read-only adapter and production authorization decision context remain unimplemented and approval-gated.
+- **L-6/L-7/L-8:** historical archive policy retained; license/tooling owner decisions pending; validation CLI deferred.
+- **Safety:** no dependencies, license, production keys/custody, live Linux/hardware/filesystem access, network/subprocess application path, persistent state, deployment or real execution introduced; all V0.2–V0.6 fail-closed controls preserved.
+
+Local documentation-only verification: full unittest discovery **707 tests, OK (skipped=1)**, exit 0; Python compilation exit 0; static audit 17 files/0 violations; secret audit 0 hits; documentation consistency OK; `git diff --check` exit 0. No source/test/CI/dependency changes were made; no CI rerun was required for V0.7 (push-triggered workflow result, if available, is recorded in the delivery report).
+
+*End of V0.1 review and V0.2–V0.7 addenda.*
