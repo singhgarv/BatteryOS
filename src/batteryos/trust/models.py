@@ -19,7 +19,17 @@ SIGNATURE_SCOPE_HOST_AUTHORIZATION = "batteryos_host_authorization"
 KEY_STATUS_ACTIVE = "active"
 KEY_STATUS_REVOKED = "revoked"
 KEY_STATUS_DISABLED = "disabled"
-KEY_STATUSES = (KEY_STATUS_ACTIVE, KEY_STATUS_REVOKED, KEY_STATUS_DISABLED)
+KEY_STATUS_COMPROMISED = "compromised"
+KEY_STATUS_RETIRED = "retired"
+KEY_STATUS_EXPIRED = "expired"
+KEY_STATUSES = (
+    KEY_STATUS_ACTIVE,
+    KEY_STATUS_REVOKED,
+    KEY_STATUS_DISABLED,
+    KEY_STATUS_COMPROMISED,
+    KEY_STATUS_RETIRED,
+    KEY_STATUS_EXPIRED,
+)
 TRUSTED_TIME_SOURCE_SYNTHETIC_TEST = "synthetic_test_clock"
 TRUSTED_TIME_SOURCE_CONFIGURED = "configured_trusted_clock"
 TRUSTED_TIME_SOURCE_KINDS = (
@@ -89,6 +99,47 @@ TRUST_REASON_READINESS_EVIDENCE_MISMATCH = "v03.readiness.evidence_mismatch"
 TRUST_REASON_READINESS_TRACEABILITY_MISMATCH = "v03.readiness.traceability_mismatch"
 TRUST_REASON_READINESS_SAFETY_FLAG_MISMATCH = "v03.readiness.safety_flag_mismatch"
 TRUST_REASON_READINESS_RECOMPUTED_INVALID = "v03.readiness.recomputed_invalid"
+TRUST_REASON_KEY_COMPROMISED = "v05.lifecycle.key_compromised"
+TRUST_REASON_LIFECYCLE_TRANSITION_INVALID = "v05.lifecycle.transition_invalid"
+TRUST_REASON_LIFECYCLE_STATE_INVALID = "v05.lifecycle.state_invalid"
+TRUST_REASON_STORE_INTEGRITY_FAILED = "v05.trust_store.integrity_failed"
+TRUST_REASON_STORE_IDENTITY_MISMATCH = "v05.trust_store.identity_mismatch"
+TRUST_REASON_STORE_ROLLBACK = "v05.trust_store.rollback"
+TRUST_REASON_STORE_VERSION_REGRESSION = "v05.trust_store.version_regression"
+TRUST_REASON_STORE_VERSION_NOT_ADVANCED = "v05.trust_store.version_not_advanced"
+TRUST_REASON_STORE_CONFIGURATION_MODIFIED = "v05.trust_store.configuration_modified"
+TRUST_REASON_STORE_CHAIN_MISMATCH = "v05.trust_store.chain_mismatch"
+TRUST_REASON_PROVIDER_MISSING = "v05.provider.missing"
+TRUST_REASON_PROVIDER_UNAVAILABLE = "v05.provider.unavailable"
+TRUST_REASON_PROVIDER_MISMATCH = "v05.provider.mismatch"
+TRUST_REASON_ALGORITHM_POLICY_VIOLATION = "v05.provider.algorithm_policy_violation"
+TRUST_REASON_PRODUCTION_TRUST_UNAVAILABLE = "v05.production.trust_unavailable"
+TRUST_REASON_PRODUCTION_ALGORITHM_FORBIDDEN = "v05.production.algorithm_forbidden"
+TRUST_REASON_CONFIGURATION_MISSING = "v05.configuration.missing"
+TRUST_REASON_CONFIGURATION_INVALID = "v05.configuration.invalid"
+TRUST_REASON_CONFIGURATION_MODE_INVALID = "v05.configuration.mode_invalid"
+TRUST_REASON_CONFIGURATION_BYPASS_FORBIDDEN = "v05.configuration.bypass_forbidden"
+TRUST_REASON_PRODUCTION_OPERATIONS_FORBIDDEN = "v05.production.operations_forbidden"
+TRUST_REASON_TIME_AUTHORITY_UNKNOWN = "v05.trusted_time.authority_unknown"
+TRUST_REASON_TIME_AUTHORITY_UNTRUSTED = "v05.trusted_time.authority_untrusted"
+TRUST_REASON_TIME_AUTHORITY_REVOKED = "v05.trusted_time.authority_revoked"
+TRUST_REASON_TIME_AUTHORITY_COMPROMISED = "v05.trusted_time.authority_compromised"
+TRUST_REASON_TIME_AUTHORITY_EXPIRED = "v05.trusted_time.authority_expired"
+TRUST_REASON_TIME_AUTHORITY_NOT_YET_VALID = "v05.trusted_time.authority_not_yet_valid"
+TRUST_REASON_TIME_AUTHORITY_UNAVAILABLE = "v05.trusted_time.authority_unavailable"
+TRUST_REASON_TIME_AUTHORITY_ROLLBACK = "v05.trusted_time.authority_rollback"
+TRUST_REASON_TIME_ASSERTION_MISSING = "v05.trusted_time.assertion_missing"
+TRUST_REASON_TIME_ASSERTION_INVALID = "v05.trusted_time.assertion_invalid"
+TRUST_REASON_TIME_ASSERTION_EXPIRED = "v05.trusted_time.assertion_expired"
+TRUST_REASON_TIME_ASSERTION_NOT_YET_VALID = "v05.trusted_time.assertion_not_yet_valid"
+TRUST_REASON_TIME_REPLAYED = "v05.trusted_time.replayed"
+TRUST_REASON_TIME_SEQUENCE_REPLAY = "v05.trusted_time.sequence_replay"
+TRUST_REASON_TIME_CLOCK_ROLLBACK = "v05.trusted_time.clock_rollback"
+TRUST_REASON_TIME_CLOCK_DRIFT = "v05.trusted_time.clock_drift"
+TRUST_REASON_TIME_SUBJECT_MISMATCH = "v05.trusted_time.subject_mismatch"
+TRUST_REASON_TIME_PRODUCTION_UNAVAILABLE = "v05.trusted_time.production_unavailable"
+TRUST_REASON_TIME_FRESHNESS_MISSING = "v05.trusted_time.freshness_missing"
+TRUST_REASON_TIME_VERIFICATION_INVALID = "v05.trusted_time.verification_invalid"
 
 TRUST_REASON_CODES = frozenset(
     value
@@ -130,6 +181,12 @@ class TrustedKey:
     valid_from: str | None = None
     expires_at: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    key_version: int = 1
+    rotated_from_key_id: str | None = None
+    replaced_by_key_id: str | None = None
+    revoked_at: str | None = None
+    compromised_at: str | None = None
+    compromise_reason: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "metadata", _freeze_metadata(self.metadata))
@@ -143,6 +200,12 @@ class TrustedKey:
             "valid_from": self.valid_from,
             "expires_at": self.expires_at,
             "metadata": _copy(self.metadata),
+            "key_version": self.key_version,
+            "rotated_from_key_id": self.rotated_from_key_id,
+            "replaced_by_key_id": self.replaced_by_key_id,
+            "revoked_at": self.revoked_at,
+            "compromised_at": self.compromised_at,
+            "compromise_reason": self.compromise_reason,
         }
 
 

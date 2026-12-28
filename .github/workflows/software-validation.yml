@@ -1,4 +1,4 @@
-name: BatteryOS V0.4 secure acquisition and Linux validation
+name: BatteryOS V0.5 production trust architecture
 
 on:
   push:
@@ -45,6 +45,14 @@ jobs:
 
       - name: Check diff whitespace
         run: git diff --check
+
+      - name: Run focused V0.5 production-trust tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          v05
+          tests.test_v05_trust_provider_lifecycle
+          tests.test_v05_trusted_time
+          tests.test_v05_production_configuration
 
       - name: Run focused V0.4 secure-acquisition tests
         run: >-

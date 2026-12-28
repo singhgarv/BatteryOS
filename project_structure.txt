@@ -1,5 +1,5 @@
 # BatteryOS (GBat) repository structure
-# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening, V0.3 trust-chain/authorization-integrity hardening and V0.4 secure-acquisition/Linux-validation hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
+# Reconciled through R2.7; current milestone R4.0 plus V0.2 safety-boundary hardening, V0.3 trust-chain/authorization-integrity hardening, V0.4 secure-acquisition/Linux-validation hardening and V0.5 production-trust-architecture/remaining-hardening. Phase 2-6 are preserved in commits on main and synchronized with origin/main.
 # R1 adds the fixture-first batteryos.reporting layer and battery-report CLI.
 # R2.0 adds the read-only Linux integration design; R2.1 adds the fixture-only batteryos.integration capture contract and battery-capture CLI; R2.2 adds the transport-neutral architecture review; R2.3 adds the provenance trust boundary; R2.4 adds trust-aware analysis APIs; R2.5 adds canonical telemetry evaluation; R2.6 hardens end-to-end integration boundaries; R2.7 audits and closes the fixture-only R2 architecture.
 # R3.0 adds design-only live-acquisition readiness and safety architecture; no live acquisition or hardware access is implemented.
@@ -14,10 +14,11 @@
 # V0.2 quarantines legacy state-changing controls, separates read-only backlight telemetry, adds AST R3/R4 import-boundary tests, and adds an Ubuntu/Python software-validation workflow. No live acquisition, hardware access or execution is enabled.
 # V0.3 adds batteryos.trust synthetic-key provenance, signed trusted-time evidence, independent R4.0 readiness recomputation, explicit host-authorization verification and canonical execution-authorization temporal binding. No production key custody, trusted clock, live acquisition or real execution is enabled.
 # V0.4 adds batteryos.acquisition_security descriptor-relative secure-acquisition simulation, virtual filesystem identity metadata, trust-anchor/key-management architecture and expanded Linux CI/hygiene docs. No real filesystem/openat/fstat access, production key custody, live acquisition or real execution is enabled.
+# V0.5 adds batteryos.trust provider/lifecycle/trusted-time/audit contracts and batteryos.deployment_policy fail-closed mode boundaries plus Linux adapter interface requirements. Production asymmetric trust/time, live filesystem access, key custody and real execution remain unavailable/fail-closed.
 # Directories marked "legacy" are outside the telemetry-first P1-P6 core.
 
 GBat/
-├── .github/workflows/software-validation.yml # V0.4 Ubuntu/Python software tests and static checks
+├── .github/workflows/software-validation.yml # V0.5 Ubuntu/Python software tests and static checks
 ├── .github/scripts/run_unittest.sh       # verbose test runner with failing-test annotations
 ├── .gitignore
 ├── README.md
@@ -33,6 +34,7 @@ GBat/
 ├── src/
 │   └── batteryos/
 │       ├── __init__.py
+│       ├── deployment_policy.py          # V0.5 fail-closed dev/synthetic/software-validation/production boundary
 │       ├── acquisition_contract/         # R3.1 fixture-only acquisition schema/session/identity contracts
 │       │   ├── __init__.py
 │       │   ├── models.py
@@ -194,15 +196,19 @@ GBat/
 │       │       ├── mapping.py
 │       │       ├── records.py
 │       │       └── timestamps.py
-│       └── trust/                        # V0.3 synthetic-key provenance, time, host auth and readiness recomputation
+│       └── trust/                        # V0.3 provenance/time/auth plus V0.5 provider/lifecycle/time/audit contracts
 │           ├── __init__.py
+│           ├── audit.py                  # V0.5 deterministic trust-decision audit events
 │           ├── canonical.py
 │           ├── host_authorization.py
+│           ├── lifecycle.py              # V0.5 store snapshots/rollback/anchor lifecycle/historical verification
 │           ├── models.py
 │           ├── provenance.py
+│           ├── provider.py               # V0.5 signing/verification interfaces, algorithm policy, production stubs
 │           ├── readiness.py
-│           └── signing.py
-├── tests/                                # 43 unittest files, 671 tests total (1 skipped on Windows)
+│           ├── signing.py
+│           └── time_authority.py         # V0.5 independent time authority/assertion/replay contracts
+├── tests/                                # 46 unittest files, 689 tests total (1 skipped on Windows)
 │   ├── test_benchmark.py
 │   ├── test_benchmark_validation.py
 │   ├── test_linux_telemetry_validation.py
@@ -246,6 +252,9 @@ GBat/
 │   ├── test_v03_trust_provenance.py      # V0.3 signature, trust-anchor and signed-time tests
 │   ├── test_v04_secure_acquisition.py    # V0.4 descriptor identity/TOCTOU/no-follow/resource/cancellation tests
 │   ├── test_v04_trust_anchor_management.py # V0.4 trust-store version/rotation/revocation tests
+│   ├── test_v05_production_configuration.py # V0.5 deployment-mode boundary/static-audit/compatibility tests
+│   ├── test_v05_trust_provider_lifecycle.py # V0.5 provider selection/lifecycle/integrity/rollback tests
+│   ├── test_v05_trusted_time.py          # V0.5 signed-time/replay/clock/anomaly/authority lifecycle tests
 │   └── v03_trust_support.py              # synthetic test-only trust keys and provenance fixtures
 ├── docs/
 │   ├── PROJECT_STATUS_AND_ARCHITECTURE.md
@@ -276,7 +285,8 @@ GBat/
 │   ├── v0.2-safety-boundary-hardening.md # V0.2 quarantine, import-boundary tests, Linux CI and results
 │   ├── v0.3-trust-chain-authorization-integrity.md # V0.3 provenance, recomputation, host/execution authorization
 │   ├── v0.4-secure-acquisition-linux-validation.md # V0.4 H-4 design, trust anchors, CI and hygiene
-│   ├── engineering-hygiene.md            # V0.4 Python support, tooling, subprocess scope and CI policy
+│   ├── v0.5-production-trust-architecture.md # V0.5 providers/lifecycle/time/config, adapter requirements and finding register
+│   ├── engineering-hygiene.md            # V0.5 Python support, tooling, subprocess scope and CI policy
 │   ├── licensing.md                      # explicit deferred license decision (no open-source license selected)
 │   └── mx-linux-v0.3-validation.md
 ├── scripts/

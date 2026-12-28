@@ -723,5 +723,3 @@ def _evaluate_core(
             ),
         },
     )
-
-    return True

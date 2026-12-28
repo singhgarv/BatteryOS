@@ -5,6 +5,8 @@
 **Audit type:** read-only repository audit and documentation. This file is the only file created by the audit. No source, test, configuration, or existing documentation was modified; nothing was staged, committed, pushed, reset, checked out, rebased, or discarded; no hardware, Linux, USB, sysfs/procfs, or privileged operation was performed.  
 **Audit evidence:** Git metadata and diffs, full file inventory, source inspection, documentation inspection, two full test-suite runs with genuine Python process exit codes, and per-file test runs. Findings that could not be established are marked as unknown rather than inferred.
 
+> **Historical snapshot notice (added V0.5):** Sections 1–14 below record the 2026-12-25 audit state (389 tests, four commits, uncommitted Phase 2–6 state and pre-R3 status) and are intentionally preserved as historical evidence rather than rewritten. Sections 15–39 and the current README/milestone documents are authoritative for current status. See `docs/v0.5-production-trust-architecture.md` for the complete V0.1–V0.5 finding register.
+
 ## Contents
 
 1. [Executive summary](#1-executive-summary)
@@ -1490,3 +1492,24 @@ All 49 pre-R0 untracked files and both modified tracked files were preserved; no
 - M-4: partially addressed; CI workflow expanded and prior failures observed, V0.4 matrix result pending.
 - L-7: partially addressed; hygiene/workflow docs added, license choice remains owner decision and lint/type stack deferred.
 - No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment or real power-management action was performed or enabled. R4.0 remains simulation-only with `real_execution_available=False`.
+
+## 39. V0.5 Production Trust Architecture and Remaining Hardening Addendum
+
+> This append-only entry records the V0.5 offline trust, lifecycle, trusted-time, configuration and Linux-adapter-interface milestone. Sections 1–38 remain historical and were not rewritten. Production trust, production trusted time, real filesystem acquisition, real execution, deployment and private-key custody remain unavailable and fail-closed.
+
+### 39.1 Implemented offline boundary
+
+- Added `batteryos.trust.provider` with explicit signing/verification provider protocols, descriptor metadata, algorithm policy (`hmac-sha256` synthetic-only; Ed25519/ECDSA-P256 production-planned/unavailable), fail-closed provider selection, synthetic HMAC verification provider and `UnavailableProductionTrustProvider`. No cryptographic dependency, custom cipher/signature implementation, private key or production anchor was added.
+- Added `batteryos.trust.lifecycle` with versioned immutable `TrustedKeyStore` snapshots/chain digests, store integrity verification, rollback/fork/configuration-modification rejection, anchor registration/activation/deactivation/rotation/revocation/compromise/expiration and historical verification against archived stores. `TrustedKey` records key version, replacement links, revocation/compromise metadata; artifact-supplied key material never establishes trust.
+- Added `batteryos.trust.time_authority` with independent authority stores, signed synthetic assertions, validity windows, freshness, per-authority sequence monotonicity, nonce/assertion replay state, clock rollback/drift policies, authority rotation/revocation/compromise and an unavailable production time provider. Caller/local/unsigned/artifact timestamps are never treated as independently trusted; no wall clock, network time service or external time access exists.
+- Added `batteryos.trust.audit` deterministic trust-decision/lifecycle audit events (`allow`/`deny`, subject, provider/key/algorithm, store identity/version/digest, reason codes, canonical `event_id`) without secret material or clock access.
+- Added `batteryos.deployment_policy` with explicit `development`, `synthetic_testing`, `software_validation` and fail-closed `production` modes. Safety flags are fixed false; unknown configuration keys, `BATTERYOS_*` environment overrides and arbitrary CLI switches are rejected; production mode cannot activate acquisition/execution/legacy/untrusted/unverified paths.
+- Documented future read-only Linux adapter interface requirements (responsibilities, telemetry source allowlist, validation/provenance, permissions, failure behavior, resource limits, platform compatibility, security tests) without implementing an adapter or accessing `/sys`, `/proc`, `/dev`, USB or hardware.
+- Removed the L-1 unreachable return in `execution/preconditions.py`; added the historical-snapshot notice above for L-6 mitigation. Licensing remains an explicit owner decision; no LICENSE/open-source claim or third-party lint/type/cryptography stack was added.
+
+### 39.2 Verification and findings
+
+- Added `tests/test_v05_trust_provider_lifecycle.py`, `tests/test_v05_trusted_time.py` and `tests/test_v05_production_configuration.py`; updated `.github/workflows/software-validation.yml` with a V0.5 focused step while retaining V0.4/V0.3/V0.2/R2/R3–R4/full suites. Added `docs/v0.5-production-trust-architecture.md`, updated README/project structure and appended the V0.5 closure addendum.
+- Local Windows verification (genuine exit codes): V0.5 focused **18 tests, OK**; V0.4 **12, OK**; V0.3 **31, OK**; V0.2 **19, OK**; R2 **102, OK**; R3.1–R4.0 **87, OK**; full discovery **689 tests, OK (skipped=1)**; Python compilation **OK**; static/secret/documentation/diff audits and V0.5 GitHub Actions matrix result are recorded in the delivery report. The one skipped test is the existing Windows symlink test; no Linux/hardware validation is inferred locally.
+- Finding status: H-2 remains partially addressed with production trust/custody open (V05-N1); H-4 remains open for real adapter/Linux validation despite offline design; L-1 closed; L-6 mitigated/partially addressed by historical notice; L-2/L-3/L-4/L-5/L-8 remain open; L-7 licensing remains an explicit owner decision; M-4 CI automation remains partial pending the current matrix result; new V05-N1–N7 findings document production provider/custody, trusted-time/replay persistence, envelope store-version binding, deployment provisioning, durable audit sink and signed store-update gaps.
+- No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment or real power-management action was performed or enabled. Production trust and production time remain unavailable and fail-closed; R4.0 remains simulation-only with `real_execution_available=False`.

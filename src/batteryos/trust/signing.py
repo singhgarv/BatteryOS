@@ -17,6 +17,8 @@ from batteryos.trust.canonical import (
 )
 from batteryos.trust.models import (
     KEY_STATUS_ACTIVE,
+    KEY_STATUS_COMPROMISED,
+    KEY_STATUS_EXPIRED,
     KEY_STATUS_REVOKED,
     KEY_STATUSES,
     SIGNATURE_ALGORITHM_HMAC_SHA256,
@@ -28,6 +30,7 @@ from batteryos.trust.models import (
     TRUST_REASON_CONFIGURATION_INVALID,
     TRUST_REASON_CONFIGURATION_MISSING,
     TRUST_REASON_IDENTITY_MISMATCH,
+    TRUST_REASON_KEY_COMPROMISED,
     TRUST_REASON_KEY_EXPIRED,
     TRUST_REASON_KEY_NOT_YET_VALID,
     TRUST_REASON_KEY_REVOKED,
@@ -94,10 +97,35 @@ class HmacSha256Signer:
         if self.algorithm != SIGNATURE_ALGORITHM_HMAC_SHA256:
             raise ValueError("only hmac-sha256 is supported")
 
+    @property
+    def provider_id(self) -> str:
+        return f"synthetic-hmac-sha256:{self.key_id}"
+
+    @property
+    def environment(self) -> str:
+        return "synthetic_test"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def can_sign(self) -> bool:
+        return True
+
+    @property
+    def can_verify(self) -> bool:
+        return True
+
     def sign(self, payload: bytes) -> str:
         if not isinstance(payload, bytes):
             raise TypeError("payload must be bytes")
         return hmac_sha256_hex(self.secret, payload)
+
+    def verify(self, payload: bytes, signature: str) -> bool:
+        if not isinstance(payload, bytes):
+            raise TypeError("payload must be bytes")
+        return verify_hmac_sha256(self.secret, payload, signature)
 
 
 class TrustedKeyStore:
@@ -109,10 +137,14 @@ class TrustedKeyStore:
         *,
         store_id: str = "synthetic-trust-store",
         version: int = 1,
+        previous_version: int | None = None,
+        previous_configuration_digest: str | None = None,
     ) -> None:
         self._keys = tuple(keys)
         self._store_id = store_id
         self._version = version
+        self._previous_version = previous_version
+        self._previous_configuration_digest = previous_configuration_digest
         self._issues: list[TelemetryIssue] = []
         if not bounded_text(store_id, maximum=128):
             self._add_config_issue(
@@ -121,6 +153,42 @@ class TrustedKeyStore:
         if isinstance(version, bool) or not isinstance(version, int) or version < 1:
             self._add_config_issue(
                 "trust_store.version", "version must be an integer >= 1"
+            )
+        if previous_version is not None:
+            if (
+                isinstance(previous_version, bool)
+                or not isinstance(previous_version, int)
+                or previous_version < 1
+            ):
+                self._add_config_issue(
+                    "trust_store.previous_version",
+                    "previous_version must be an integer >= 1",
+                )
+            elif (
+                not isinstance(version, bool)
+                and isinstance(version, int)
+                and version <= previous_version
+            ):
+                self._add_config_issue(
+                    "trust_store.previous_version",
+                    "version must advance beyond previous_version",
+                )
+        if previous_configuration_digest is not None and not valid_digest(
+            previous_configuration_digest
+        ):
+            self._add_config_issue(
+                "trust_store.previous_configuration_digest",
+                "previous_configuration_digest must be a lowercase SHA-256 digest",
+            )
+        if previous_version is None and previous_configuration_digest is not None:
+            self._add_config_issue(
+                "trust_store.previous_version",
+                "previous_version is required with previous_configuration_digest",
+            )
+        if previous_version is not None and previous_configuration_digest is None:
+            self._add_config_issue(
+                "trust_store.previous_configuration_digest",
+                "previous_configuration_digest is required with previous_version",
             )
         lookup: dict[str, TrustedKey] = {}
         for index, key in enumerate(self._keys):
@@ -148,6 +216,45 @@ class TrustedKeyStore:
             if key.status not in KEY_STATUSES:
                 self._add_config_issue(
                     f"{path}.status", "unsupported trusted-key status"
+                )
+            if (
+                isinstance(key.key_version, bool)
+                or not isinstance(key.key_version, int)
+                or key.key_version < 1
+            ):
+                self._add_config_issue(
+                    f"{path}.key_version", "key_version must be an integer >= 1"
+                )
+            if key.replaced_by_key_id is not None and not bounded_text(
+                key.replaced_by_key_id, maximum=128
+            ):
+                self._add_config_issue(
+                    f"{path}.replaced_by_key_id",
+                    "replaced_by_key_id must be a bounded identifier",
+                )
+            if key.rotated_from_key_id is not None and not bounded_text(
+                key.rotated_from_key_id, maximum=128
+            ):
+                self._add_config_issue(
+                    f"{path}.rotated_from_key_id",
+                    "rotated_from_key_id must be a bounded identifier",
+                )
+            for timestamp_name in ("revoked_at", "compromised_at"):
+                timestamp_value = getattr(key, timestamp_name)
+                if (
+                    timestamp_value is not None
+                    and timestamp_moment(timestamp_value) is None
+                ):
+                    self._add_config_issue(
+                        f"{path}.{timestamp_name}",
+                        f"{timestamp_name} must be timezone-aware ISO-8601",
+                    )
+            if key.compromise_reason is not None and not bounded_text(
+                key.compromise_reason, maximum=256
+            ):
+                self._add_config_issue(
+                    f"{path}.compromise_reason",
+                    "compromise_reason must be bounded text",
                 )
             valid_from = (
                 timestamp_moment(key.valid_from) if key.valid_from is not None else None
@@ -196,6 +303,14 @@ class TrustedKeyStore:
         return self._version
 
     @property
+    def previous_version(self) -> int | None:
+        return self._previous_version
+
+    @property
+    def previous_configuration_digest(self) -> str | None:
+        return self._previous_configuration_digest
+
+    @property
     def configuration_issues(self) -> tuple[TelemetryIssue, ...]:
         return tuple(self._issues)
 
@@ -218,11 +333,45 @@ class TrustedKeyStore:
             }
         )
 
+    @property
+    def chain_digest(self) -> str:
+        return sha256_canonical(
+            {
+                "configuration_digest": self.configuration_digest,
+                "previous_version": self._previous_version,
+                "previous_configuration_digest": self._previous_configuration_digest,
+            }
+        )
+
+    def verify_integrity(
+        self,
+        *,
+        expected_configuration_digest: str | None = None,
+        expected_chain_digest: str | None = None,
+    ) -> bool:
+        """Compare recomputed store digests with independently held expectations."""
+        if self._issues:
+            return False
+        if expected_configuration_digest is not None and (
+            not valid_digest(expected_configuration_digest)
+            or expected_configuration_digest != self.configuration_digest
+        ):
+            return False
+        if expected_chain_digest is not None and (
+            not valid_digest(expected_chain_digest)
+            or expected_chain_digest != self.chain_digest
+        ):
+            return False
+        return True
+
     def to_public_dict(self) -> dict[str, Any]:
         return {
             "store_id": self._store_id,
             "version": self._version,
+            "previous_version": self._previous_version,
+            "previous_configuration_digest": self._previous_configuration_digest,
             "configuration_digest": self.configuration_digest,
+            "chain_digest": self.chain_digest,
             "key_ids": [
                 key.key_id
                 for key in sorted(
@@ -553,14 +702,17 @@ def _check_trusted_key(
         )
         return None
     if key.status != KEY_STATUS_ACTIVE:
-        code = (
-            TRUST_REASON_KEY_REVOKED
-            if key.status == KEY_STATUS_REVOKED
-            else TRUST_REASON_KEY_UNTRUSTED
-        )
+        if key.status == KEY_STATUS_REVOKED:
+            code = TRUST_REASON_KEY_REVOKED
+        elif key.status == KEY_STATUS_COMPROMISED:
+            code = TRUST_REASON_KEY_COMPROMISED
+        elif key.status == KEY_STATUS_EXPIRED:
+            code = TRUST_REASON_KEY_EXPIRED
+        else:
+            code = TRUST_REASON_KEY_UNTRUSTED
         _add_failure(
             reasons, issues, code, "envelope.key_id",
-            "trusted key is revoked or inactive",
+            "trusted key is revoked, compromised, expired or inactive",
         )
     if key.algorithm != envelope.algorithm:
         _add_failure(
