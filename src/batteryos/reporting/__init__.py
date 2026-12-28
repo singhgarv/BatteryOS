@@ -34,7 +34,7 @@ from batteryos.reporting.pipeline import (
     analyze_trust_aware_report,
     build_report_from_request,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     ATTESTATION_STATUS_UNAVAILABLE,
     TRUST_LEVEL_EXTERNAL_CLAIM,
     TRUST_LEVEL_TRUSTED_HOST_ATTESTATION,

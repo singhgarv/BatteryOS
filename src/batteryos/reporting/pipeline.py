@@ -51,7 +51,7 @@ from batteryos.reporting.models import (
     SECTION_UNAVAILABLE,
     BatteryOSReport,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     combine_trust_summaries,
     unavailable_trust_summary,
 )

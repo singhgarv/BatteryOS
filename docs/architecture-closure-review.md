@@ -842,3 +842,37 @@ No real host, filesystem acquisition, `openat`/device/descriptor access, USB, `/
 Local verification: V0.5 focused 18 tests, V0.4 12, V0.3 31, V0.2 19, R2 102, R3.1–R4.0 87, full discovery 689 tests (skipped=1), compilation OK, static/secret/documentation/diff audits recorded in the delivery report. No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment or real power-management action was performed or enabled. Production trust and production time remain unavailable and fail-closed; R4.0 remains simulation-only with `real_execution_available=False`.
 
 *End of V0.1 review and V0.2–V0.5 addenda.*
+
+---
+
+## V0.6 Addendum — Trust Integrity, Durable State and Audit Architecture
+
+- **Addendum date:** 2026-12-28
+- **Addendum baseline:** `ab0c0cc3cf632e2038582d6126a45a3cff9ee018` (`Complete V0.5 production trust architecture`)
+- **Delivered milestone:** `Complete V0.6 trust integrity and durable state architecture` (see `docs/v0.6-trust-integrity-durable-state.md`)
+- **Preservation:** Appended only. All prior findings and addenda are preserved. Production asymmetric trust/custody, production trusted time, durable host-backed state, real Linux acquisition/validation, deployment and real execution remain unavailable/fail-closed.
+
+### V0.6 changes
+
+1. **Signed trust-store updates (N3/N7).** Added `batteryos.trust.store_updates` with canonical `SignedTrustStoreUpdate`, `TrustStoreUpdatePolicy`, `BootstrapTrustPolicy`, signing/verification and replay integration. Statements bind update/nonce, policy, store ID/version/configuration/chain, candidate snapshot digest, key ID/version, signer/algorithm/schema and time. Candidate stores cannot introduce their own signing anchor; bootstrap requires external root authority/policy; rollback, replay, fork, same-version modification, invalid signatures, untrusted/revoked/compromised signers and digest mismatches fail closed.
+2. **Durable replay/trusted-time state (N2/N5).** Added `batteryos.trust.replay_state` with immutable `ReplayState`, monotonic watermark/sequence/nonce checking, duplicate/nonce/event rejection, atomic in-memory commit, crash-before-commit and lost-response simulation, version conflict, corrupted-state/rollback restore rejection, legacy-state migration and `verify_time_assertion_with_durable_replay`. Production trusted-time authority and host durable storage remain unavailable; no file-backed state exists.
+3. **Authenticated audit chain (N6).** Added `batteryos.trust.audit_chain` with signed append-only events/checkpoints, sequence/link/digest/signature verification, missing/reordered/modified/truncated detection, checkpoint verification, key rotation/historical trust-store verification, current key-status reporting and in-memory backend. In-memory state is explicitly not tamper-proof against a privileged process attacker; durable `AuditSink` remains a future interface.
+4. **Production provider/custody/provisioning boundaries (N1/N4).** Added fail-closed `batteryos.trust.production` readiness assessment; no dependency, custom crypto, production key or activation path added. Documented production custody/signing-service/public-key distribution/rotation/revocation/recovery/lifecycle and ten explicit production blockers.
+5. **Offline hygiene (L-2/L-3/L-4/L-5).** Added distinct `STATE_TIMED_OUT` and preserved approval/request `expired`; moved provenance-trust implementation to neutral `batteryos.provenance_trust` with reporting compatibility shim and updated imports; added explicit `real_execution_rejection_marker` compatibility alias; added `Phase4HostAccessPolicy` canonical class with `AcquisitionPolicy` compatibility alias. L-6 remains mitigated historical archive; L-7 license remains explicit owner decision; L-8 remains deferred/approval-gated.
+6. **Tests/docs/CI.** Added `tests/test_v06_signed_store_updates.py`, `test_v06_replay_state.py`, `test_v06_audit_chain.py`, `test_v06_hygiene_production.py`; added V0.6 focused CI step; created V0.6 architecture document with updated N/L register, blockers, limitations and safety confirmation; updated README/status/structure/hygiene/licensing and historical banner scope.
+
+### Finding status after V0.6
+
+- **V05-N1:** offline fail-closed readiness contract implemented; production provider/custody remains open.
+- **V05-N2:** durable replay contract implemented offline; production independent time authority remains unavailable.
+- **V05-N3:** closed for signed update contracts (artifact canonical digest, store identity/version/config/chain, key/version, algorithm/schema, policy bound); production asymmetric deployment remains tied to N1.
+- **V05-N4:** provisioning lifecycle documented and production remains blocked; actual provisioning/deployment not implemented.
+- **V05-N5:** closed at deterministic in-memory replay abstraction; production durable storage adapter open.
+- **V05-N6:** closed at deterministic in-memory authenticated audit chain/checkpoint boundary; production durable sink open.
+- **V05-N7:** closed at offline signed-update/rollback/fork/replay contract boundary; production signing uses N1.
+- **L-1:** closed V0.5, preserved. **L-2/L-3/L-4/L-5:** closed V0.6 with regression tests. **L-6:** mitigated/historical archive policy. **L-7:** partially addressed; license open owner decision, dependency-free tooling. **L-8:** open/deferred for separately approved validation CLI.
+- **H-1/H-2/H-4/H-5/M-1–M-5 status:** preserved; H-2 production trust and H-4 real Linux adapter remain open production/live blockers; M-4 CI automation passes locally designed matrix, actual V0.6 matrix result recorded in delivery report.
+
+Local verification: V0.6 focused 18 tests, V0.5 18, V0.4 12, V0.3 31, V0.2 19, R2 102, R3.1–R4.0 87, full discovery 707 tests (skipped=1), compilation OK, static audit 17 files/0 violations, secret/documentation/diff audits recorded in delivery report. No real host, filesystem acquisition, USB/device, hardware, `/sys`, `/proc`, `/dev`, network application access, subprocess application path, privilege, service, kernel, firmware, bootloader, deployment, production key custody, persistent application-state write or real power-management action was performed or enabled. Production trust/time and real execution remain unavailable/fail-closed.
+
+*End of V0.1 review and V0.2–V0.6 addenda.*

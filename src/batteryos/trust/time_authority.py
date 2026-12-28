@@ -28,6 +28,7 @@ from batteryos.trust.models import (
     TRUST_REASON_CONFIGURATION_INVALID,
     TRUST_REASON_CONFIGURATION_MISSING,
     TRUST_REASON_PROVIDER_MISMATCH,
+    TRUST_REASON_REPLAY_STATE_COMMIT_CONFLICT,
     TRUST_REASON_STORE_CHAIN_MISMATCH,
     TRUST_REASON_STORE_CONFIGURATION_MODIFIED,
     TRUST_REASON_STORE_IDENTITY_MISMATCH,
@@ -1642,4 +1643,112 @@ def report_time_authority_compromise(
         new_status=TIME_AUTHORITY_STATUS_COMPROMISED,
         action="report_time_authority_compromise",
         expected_previous_snapshot=expected_previous_snapshot,
+    )
+
+
+def verify_time_assertion_with_durable_replay(
+    assertion: Any,
+    *,
+    authority_store: Any,
+    trust_store: Any,
+    replay_backend: Any,
+    policy: TimeVerificationPolicy | None = None,
+    expected_subject_kind: str | None = None,
+    expected_subject_id: str | None = None,
+    expected_subject_digest: str | None = None,
+    expected_authority_store_digest: str | None = None,
+) -> TimeVerificationResult:
+    """Verify signed time and atomically persist replay/watermark state in-memory."""
+    from batteryos.trust.replay_state import (
+        ReplayStateBackend,
+        replay_state_from_trusted_time_state,
+        replay_state_to_trusted_time_state,
+        verify_replay_state_integrity,
+    )
+
+    if not isinstance(replay_backend, ReplayStateBackend):
+        reason = TRUST_REASON_CONFIGURATION_INVALID
+        return TimeVerificationResult(
+            valid=False,
+            reason_codes=(reason,),
+            issues=(_issue(reason, "replay_backend", "a ReplayStateBackend is required"),),
+            metadata={"replay_state_committed": False},
+        )
+    current = replay_backend.snapshot()
+    integrity = verify_replay_state_integrity(current)
+    if not integrity.valid:
+        reasons = tuple(dict.fromkeys(integrity.reason_codes))
+        return TimeVerificationResult(
+            valid=False,
+            reason_codes=reasons,
+            issues=integrity.issues,
+            metadata={"replay_state_committed": False, "integrity_valid": False},
+        )
+    try:
+        time_state = replay_state_to_trusted_time_state(current)
+    except ValueError:
+        reason = TRUST_REASON_CONFIGURATION_INVALID
+        return TimeVerificationResult(
+            valid=False,
+            reason_codes=(reason,),
+            issues=(_issue(reason, "replay_backend", "replay state could not be converted for time verification"),),
+            metadata={"replay_state_committed": False},
+        )
+    result = verify_time_assertion(
+        assertion,
+        authority_store=authority_store,
+        trust_store=trust_store,
+        policy=policy,
+        state=time_state,
+        expected_subject_kind=expected_subject_kind,
+        expected_subject_id=expected_subject_id,
+        expected_subject_digest=expected_subject_digest,
+        expected_authority_store_digest=expected_authority_store_digest,
+    )
+    if not result.valid or result.updated_state is None:
+        return replace(
+            result,
+            metadata={
+                **dict(result.metadata),
+                "replay_state_version": current.state_version,
+                "replay_state_digest": current.state_digest,
+                "replay_state_committed": False,
+            },
+        )
+    candidate = replay_state_from_trusted_time_state(
+        result.updated_state,
+        namespace=current.namespace,
+        state_version=current.state_version + 1,
+        previous_state_digest=current.state_digest,
+    )
+    commit = replay_backend.commit_state(
+        candidate,
+        expected_version=current.state_version,
+    )
+    if not commit.valid or not commit.committed:
+        reason = TRUST_REASON_REPLAY_STATE_COMMIT_CONFLICT
+        return replace(
+            result,
+            valid=False,
+            authenticity_verified=False,
+            reason_codes=tuple(dict.fromkeys((*result.reason_codes, reason))),
+            issues=tuple((*result.issues, _issue(reason, "replay_backend", "replay-state commit failed; verification remains uncommitted"))),
+            metadata={
+                **dict(result.metadata),
+                "replay_state_version": current.state_version,
+                "replay_state_digest": current.state_digest,
+                "replay_state_committed": False,
+                "replay_status": commit.status,
+                "replay_commit_reasons": list(commit.reason_codes),
+            },
+        )
+    return replace(
+        result,
+        metadata={
+            **dict(result.metadata),
+            "replay_state_version": commit.state.state_version,
+            "replay_state_digest": commit.state.state_digest,
+            "replay_state_committed": True,
+            "replay_status": commit.status,
+        },
     )

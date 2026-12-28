@@ -31,7 +31,7 @@ from batteryos.integration.validation import (
     _validate_metadata_value,
     validate_capture_bundle,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     build_external_trust_summary,
     forbidden_claim_findings,
     inspect_external_claims,

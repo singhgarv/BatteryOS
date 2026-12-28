@@ -64,7 +64,7 @@ from batteryos.attestation.models import (
 from batteryos.attestation.validation import validate_evidence_bundle
 from batteryos.integration.mappings import KNOWN_UNIT_NAMES
 from batteryos.integration.validation import _bounded_identifier
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     FORBIDDEN_CLAIM_CODES,
     forbidden_claim_findings,
     inspect_external_claims,

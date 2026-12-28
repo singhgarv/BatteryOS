@@ -1,8 +1,9 @@
 """Explicit source configuration and live-acquisition gate (Phase 4).
 
 The backend never discovers, enumerates, or auto-selects devices. Every source
-path must be supplied explicitly by the caller. Host system trees are blocked
-unless a future approved session enables them through ``AcquisitionPolicy``.
+path must be supplied explicitly by the caller. Host system trees remain
+blocked by the fail-closed legacy policy view (``AcquisitionPolicy`` remains a
+compatibility alias for ``Phase4HostAccessPolicy``).
 """
 
 from collections.abc import Mapping
@@ -33,8 +34,8 @@ def is_host_system_path(value: Any) -> bool:
 
 
 @dataclass(frozen=True)
-class AcquisitionPolicy:
-    """Legacy Phase 4 policy view; V0.3 never treats booleans as authorization.
+class Phase4HostAccessPolicy:
+    """Legacy Phase 4 policy view; booleans never authorize host access.
 
     ``allow_host_device_access`` and ``approval_reference`` remain only for
     source compatibility. They are never sufficient to authorize host access.
@@ -50,6 +51,9 @@ class AcquisitionPolicy:
     def host_access_approved(self) -> bool:
         # Fail closed: caller-supplied booleans cannot independently grant access.
         return False
+
+
+AcquisitionPolicy = Phase4HostAccessPolicy
 
 
 @dataclass(frozen=True)

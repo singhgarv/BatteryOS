@@ -540,7 +540,7 @@ def _simulation_report(
     final_state = {
         r.SIMULATED_OUTCOME_SUCCESS: r.STATE_SIMULATED,
         r.SIMULATED_OUTCOME_FAILURE: r.STATE_FAILED,
-        r.SIMULATED_OUTCOME_TIMEOUT: r.STATE_EXPIRED,
+        r.SIMULATED_OUTCOME_TIMEOUT: r.STATE_TIMED_OUT,
         r.SIMULATED_OUTCOME_CANCELLED: r.STATE_CANCELLED,
     }[outcome.outcome_status]
     add_transition(

@@ -85,6 +85,7 @@ from batteryos.execution import (
     STATE_READY_FOR_SIMULATION,
     STATE_SIMULATED,
     STATE_SIMULATING,
+    STATE_TIMED_OUT,
     DisabledRealExecutionBackend,
     ExecutionArchitectureInput,
     ExecutionBuildError,
@@ -883,7 +884,7 @@ class R40SimulationRollbackAndAuditTests(unittest.TestCase):
                 SCENARIO_TIMEOUT,
                 False,
                 OUTCOME_SIMULATED_TIMEOUT,
-                STATE_EXPIRED,
+                STATE_TIMED_OUT,
                 FAILURE_SIMULATION_TIMEOUT,
             ),
             (

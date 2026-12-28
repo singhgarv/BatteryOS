@@ -33,6 +33,7 @@ from batteryos.telemetry.linux_acquisition.config import (
     HOST_SYSTEM_PATH_PREFIXES,
     AcquisitionPolicy,
     LinuxSourceConfig,
+    Phase4HostAccessPolicy,
     is_host_system_path,
     normalized_host_path,
 )
@@ -68,6 +69,7 @@ __all__ = [
     "AcquisitionCapture",
     "AcquisitionPolicy",
     "AttributeReadResult",
+    "Phase4HostAccessPolicy",
     "ConversionResult",
     "FieldMapping",
     "LinuxSourceConfig",

@@ -14,7 +14,7 @@ from batteryos.integration.models import (
     CapturePhase2Result,
 )
 from batteryos.integration.validation import validate_capture_bundle
-from batteryos.reporting.provenance_trust import build_external_trust_summary
+from batteryos.provenance_trust import build_external_trust_summary
 from batteryos.telemetry.linux_validation import (
     DeviceIdentity,
     RawTelemetryRecord,

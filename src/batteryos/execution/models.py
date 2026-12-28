@@ -964,6 +964,9 @@ class DisabledExecutionResult:
     kind: str = r.DISABLED_EXECUTION_KIND
     schema_version: int = r.EXECUTION_SCHEMA_VERSION
     rejected: bool = field(default=True, init=False)
+    # Compatibility field: a constant static rejection marker for every
+    # DisabledRealExecutionBackend.execute() call, not a claim that a real
+    # operation was attempted. New code should use real_execution_rejection_marker.
     attempted_real_execution: bool = field(default=True, init=False)
     accepted: bool = field(default=False, init=False)
     simulated: bool = field(default=True, init=False)
@@ -985,6 +988,11 @@ class DisabledExecutionResult:
         object.__setattr__(self, "reason_codes", _tuple(self.reason_codes))
         object.__setattr__(self, "issues", _tuple(self.issues))
         object.__setattr__(self, "metadata", _freeze_metadata(self.metadata))
+
+    @property
+    def real_execution_rejection_marker(self) -> bool:
+        """Explicit alias for the compatibility rejection-marker field."""
+        return self.attempted_real_execution
 
     def to_dict(self) -> dict[str, Any]:
         return {

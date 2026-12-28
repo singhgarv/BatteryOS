@@ -1,4 +1,4 @@
-name: BatteryOS V0.5 production trust architecture
+name: BatteryOS V0.6 trust integrity and durable state architecture
 
 on:
   push:
@@ -45,6 +45,15 @@ jobs:
 
       - name: Check diff whitespace
         run: git diff --check
+
+      - name: Run focused V0.6 trust-integrity and durable-state tests
+        run: >-
+          bash .github/scripts/run_unittest.sh
+          v06
+          tests.test_v06_signed_store_updates
+          tests.test_v06_replay_state
+          tests.test_v06_audit_chain
+          tests.test_v06_hygiene_production
 
       - name: Run focused V0.5 production-trust tests
         run: >-

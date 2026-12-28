@@ -61,7 +61,7 @@ from batteryos.execution.registry import (
     get_action_definition,
     validate_request_against_registry,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     FORBIDDEN_CLAIM_CODES,
     forbidden_claim_findings,
     inspect_external_claims,
@@ -1732,6 +1732,7 @@ def _validate_result_entry(
                     r.STATE_FAILED: r.SIMULATED_OUTCOME_FAILURE,
                     r.STATE_CANCELLED: r.SIMULATED_OUTCOME_CANCELLED,
                     r.STATE_EXPIRED: r.SIMULATED_OUTCOME_TIMEOUT,
+                    r.STATE_TIMED_OUT: r.SIMULATED_OUTCOME_TIMEOUT,
                 }.get(final_state)
                 if expected_status is not None and outcome_raw.get("outcome_status") != expected_status:
                     issues.append(_issue("execution.state_invalid_transition", f"{path}.simulated_outcome.outcome_status", "simulated outcome status does not match final state"))
@@ -2160,6 +2161,7 @@ def validate_execution_report(
             r.STATE_FAILED,
             r.STATE_CANCELLED,
             r.STATE_EXPIRED,
+            r.STATE_TIMED_OUT,
         }:
             issues.append(_issue("execution.state_invalid_transition", "report.state_history", "passed preconditions require a post-simulation terminal state"))
     elif precondition_passed is False:

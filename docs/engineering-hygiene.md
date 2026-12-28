@@ -1,8 +1,8 @@
-# BatteryOS Engineering Hygiene (V0.4/V0.5)
+# BatteryOS Engineering Hygiene (V0.4–V0.6)
 
 - **Date:** 2026-12-28
-- **Python compatibility:** `pyproject.toml` declares `requires-python = ">=3.10"`; the Ubuntu CI matrix covers Python 3.10, 3.11, 3.12, 3.13 and 3.14, including the V0.5 focused trust tests. The local development environment uses Python 3.14.3 on Windows 11. No other interpreter is locally installed; CI is the source of cross-version results.
-- **Runtime dependencies:** `dependencies = []`. The core libraries, tests and static audit utilities use the Python standard library. No third-party lint, type-checker, test framework or cryptography dependency is required to run CI. V0.5's production-provider/custody decision remains fail-closed rather than introducing an unreviewed dependency.
+- **Python compatibility:** `pyproject.toml` declares `requires-python = ">=3.10"`; the Ubuntu CI matrix covers Python 3.10, 3.11, 3.12, 3.13 and 3.14, including the V0.6 focused trust-integrity/replay/audit tests. The local development environment uses Python 3.14.3 on Windows 11. No other interpreter is locally installed; CI is the source of cross-version results.
+- **Runtime dependencies:** `dependencies = []`. The core libraries, tests and static audit utilities use the Python standard library. No third-party lint, type-checker, test framework or cryptography dependency is required to run CI. V0.6's production-provider/custody decision remains fail-closed rather than introducing an unreviewed dependency.
 
 ## Tooling evaluation
 
@@ -11,7 +11,7 @@
 | Unit/integration tests | Standard-library `unittest`; `python -m unittest discover -s tests -p "test_*.py"` | Retain; no pytest dependency added |
 | Compilation | `python -m compileall -q` on all Python trees | Required in every CI matrix job |
 | Import/forbidden-execution boundaries | AST-based V0.2/V0.3/V0.4 tests over source and package graphs | Retain and extend with focused V0.4 checks |
-| Lint/type checking | No `ruff`, `mypy`, `pyright` or `black` installed; no configuration introduced | Re-evaluated in V0.5: keep dependency-free; no lightweight candidate clearly justified adding dependency/license/CI surface without a reviewed tooling milestone |
+| Lint/type checking | No `ruff`, `mypy`, `pyright` or `black` installed; no configuration introduced | Re-evaluated in V0.5/V0.6: keep dependency-free; no lightweight candidate clearly justified adding dependency/license/CI surface without a reviewed tooling milestone |
 | Diff hygiene | `git diff --check` and staged diff review | Required before commit and in CI |
 | Secret/private-data audit | Local changed-file pattern audit plus test-only synthetic key confinement | Required before commit; never place production keys or credentials in repository/CI |
 
@@ -25,4 +25,4 @@
 
 ## Repository metadata and license
 
-No open-source license has been selected by the project owner at V0.4/V0.5. See `docs/licensing.md`; publishing/distribution licensing is an explicit owner decision, not silently inferred from repository visibility. Any future cryptographic, lint or type dependency must also pass license and supply-chain review.
+No open-source license has been selected by the project owner at V0.4–V0.6. See `docs/licensing.md`; publishing/distribution licensing is an explicit owner decision, not silently inferred from repository visibility. Any future cryptographic, lint or type dependency must also pass license and supply-chain review.

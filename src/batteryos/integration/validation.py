@@ -29,7 +29,7 @@ from batteryos.integration.models import (
     CaptureSource,
     CaptureValidationResult,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     FORBIDDEN_CLAIM_CODES,
     inspect_external_claims,
 )

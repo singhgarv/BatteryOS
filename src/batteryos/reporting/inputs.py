@@ -26,7 +26,7 @@ from batteryos.policy import (
     PolicyThresholds,
     UserPreferences,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     ClaimFinding,
     build_external_trust_summary,
     forbidden_claim_findings,

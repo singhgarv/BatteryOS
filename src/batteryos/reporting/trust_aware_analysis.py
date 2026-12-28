@@ -31,7 +31,7 @@ from batteryos.policy import (
     UserPreferences,
     evaluate_policy,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     ATTESTATION_STATUS_UNAVAILABLE,
     TRUST_LEVEL_EXTERNAL_CLAIM,
     TRUST_LEVEL_UNAVAILABLE,

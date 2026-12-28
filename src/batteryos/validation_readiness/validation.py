@@ -8,7 +8,7 @@ from batteryos.acquisition_policy.validation import (
     _parse_metadata,
     _timestamp_moment,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     FORBIDDEN_CLAIM_CODES,
     forbidden_claim_findings,
     inspect_external_claims,

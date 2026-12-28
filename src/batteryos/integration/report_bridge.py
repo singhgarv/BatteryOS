@@ -32,7 +32,7 @@ from batteryos.reporting import (
     AnalysisTrustState,
     analyze_trust_aware_report,
 )
-from batteryos.reporting.provenance_trust import (
+from batteryos.provenance_trust import (
     FORBIDDEN_CLAIM_CODES,
     build_external_trust_summary,
     forbidden_claim_findings,

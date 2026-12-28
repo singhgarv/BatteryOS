@@ -33,11 +33,13 @@ VALID_TRANSITIONS: Mapping[str, tuple[str, ...]] = {
         r.STATE_FAILED,
         r.STATE_CANCELLED,
         r.STATE_EXPIRED,
+        r.STATE_TIMED_OUT,
     ),
     r.STATE_PRECONDITION_FAILED: (),
     r.STATE_SIMULATED: (),
     r.STATE_CANCELLED: (),
     r.STATE_EXPIRED: (),
+    r.STATE_TIMED_OUT: (),
     r.STATE_FAILED: (),
     r.STATE_COMPLETED: (),
 }
